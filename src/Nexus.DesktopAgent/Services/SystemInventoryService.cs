@@ -14,6 +14,7 @@ public sealed class SystemInventoryService
         var disks = CollectDisks();
         var findings = AnalyzeDisks(disks);
         var configurationScanner = new WindowsConfigurationScanner();
+        var eventScanner = new WindowsEventLogScanner();
 
         return new InventoryReport(
             Product: "NEXUS IT EXPERT",
@@ -26,6 +27,7 @@ public sealed class SystemInventoryService
             Processes: CollectProcesses(),
             Services: configurationScanner.CollectServices(),
             StartupEntries: configurationScanner.CollectStartupEntries(),
+            RecentEvents: eventScanner.CollectRecentWarningsAndErrors(),
             Findings: findings);
     }
 
