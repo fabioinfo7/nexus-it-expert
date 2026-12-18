@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -25,9 +24,6 @@ public static class RemoteInventoryClient
         CancellationToken cancellationToken = default)
     {
         var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target);
-        if (IPAddress.TryParse(host, out _))
-            throw new ArgumentException("Para inventário remoto, use o nome DNS/NetBIOS do computador. Isso permite validar corretamente a identidade TLS/Kerberos do destino.");
-
         var executable = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");

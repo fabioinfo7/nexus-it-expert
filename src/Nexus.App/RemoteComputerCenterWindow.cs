@@ -98,7 +98,7 @@ public sealed class RemoteComputerCenterWindow : Window
         DockPanel.SetDock(compare, Dock.Right); compareRow.Children.Add(compare); compareRow.Children.Add(compareWith); panel.Children.Add(compareRow);
         exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
         scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
-        var foot = new TextBlock { Text = "ONLINE indica somente que a porta TCP 5986 respondeu. Não comprova autenticação, autorização ou disponibilidade do inventário.", Foreground = B("#8192AA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
+        var foot = new TextBlock { Text = "Aceita hostname ou IP. Para IP, WinRM HTTPS/5986, certificado válido para o IP e TrustedHosts (NTLM) podem ser necessários. ONLINE indica somente que a porta respondeu; não comprova autenticação ou inventário.", Foreground = B("#8192AA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
         Grid.SetRow(foot, 2); root.Children.Add(foot); Content = root;
     }
 
@@ -134,9 +134,10 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private void AddComputer(object sender, RoutedEventArgs e)
     {
-        var w = new Window { Title = "Cadastrar estação", Owner = this, Width = 420, Height = 205, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#121A2B") };
-        var p = new StackPanel { Margin = new Thickness(20) }; p.Children.Add(new TextBlock { Text = "Nome DNS ou NetBIOS", Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
+        var w = new Window { Title = "Cadastrar estação", Owner = this, Width = 480, Height = 270, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#121A2B") };
+        var p = new StackPanel { Margin = new Thickness(20) }; p.Children.Add(new TextBlock { Text = "Nome DNS/NetBIOS ou endereço IP", Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
         var input = new TextBox { Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#2B405D"), Padding = new Thickness(10) }; p.Children.Add(input);
+        p.Children.Add(new TextBlock { Text = "Para IP: o destino precisa ter WinRM HTTPS ativo na porta 5986, certificado confiável com o IP no SAN e TrustedHosts configurado quando usar NTLM. A autenticação atual do Windows será utilizada; credenciais alternativas ainda não estão disponíveis.", Foreground = B("#91A0B8"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         var save = new Button { Content = "Cadastrar", Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12, 8, 12, 8), Background = B("#168EB7"), Foreground = Brushes.White };
         save.Click += (_, _) => { try { registry.Register(input.Text); w.DialogResult = true; w.Close(); } catch (Exception ex) { MessageBox.Show(w, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
         p.Children.Add(save); w.Content = p; if (w.ShowDialog() == true) Reload(input.Text.Trim().TrimEnd('.'));

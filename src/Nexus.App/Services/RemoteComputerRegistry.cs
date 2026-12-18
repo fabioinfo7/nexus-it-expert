@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -52,9 +53,13 @@ public sealed class RemoteComputerRegistry
     {
         if (string.IsNullOrWhiteSpace(target) || target.Length > 253)
             throw new ArgumentException("Informe um nome de computador válido.", nameof(target));
-        var value = target.Trim().TrimEnd('.');
-        if (value.Contains('/') || value.Contains('\\') || value.Contains(' ') || value.Contains(':'))
-            throw new ArgumentException("Use um nome DNS ou NetBIOS, sem protocolo, caminho ou porta.", nameof(target));
+        var value = target.Trim();
+        if (IPAddress.TryParse(value, out _))
+            return value;
+        value = value.TrimEnd('.');
+        if (value.Contains('/') || value.Contains('\\') || value.Contains(' ') || value.Contains(':') ||
+            Uri.CheckHostName(value) != UriHostNameType.Dns)
+            throw new ArgumentException("Use um nome DNS/NetBIOS ou endereço IP válido, sem protocolo, caminho ou porta.", nameof(target));
         return value;
     }
 

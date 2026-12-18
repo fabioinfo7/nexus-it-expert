@@ -27,6 +27,16 @@ public sealed class RemoteInventoryClientTests
         Assert.DoesNotContain("Remove-Item", script, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("192.0.2.25")]
+    [InlineData("2001:db8::25")]
+    public void BuildReadOnlyScript_AcceptsIpTargets(string target)
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript(target);
+        Assert.Contains($"$target = '{target}'", script);
+        Assert.Contains("-UseSSL -Authentication Negotiate", script);
+    }
+
     [Fact]
     public void BuildReadOnlyScript_RejectsInvalidTarget()
     {

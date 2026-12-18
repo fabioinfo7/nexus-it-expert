@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net;
 using System.Text;
 using System.Text.Json;
 
@@ -11,7 +10,7 @@ public sealed record RemoteSystemDetailsResult(
     JsonElement Services,
     JsonElement Processes);
 
-/// <summary>Read-only remote service and process query over WinRM HTTPS.</summary>
+/// <summary>Read-only remote service and process query over WinRM HTTPS. IP targets require a matching HTTPS certificate and may require TrustedHosts for NTLM.</summary>
 public static class RemoteSystemDetailsClient
 {
     private const int MaxOutputCharacters = 4_000_000;
@@ -22,9 +21,6 @@ public static class RemoteSystemDetailsClient
         CancellationToken cancellationToken = default)
     {
         var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target);
-        if (IPAddress.TryParse(host, out _))
-            throw new ArgumentException("Use o nome DNS/NetBIOS para validar a identidade do destino.");
-
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
             "WindowsPowerShell", "v1.0", "powershell.exe");
         if (!File.Exists(powershell))
