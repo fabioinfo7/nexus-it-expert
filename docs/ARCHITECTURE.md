@@ -28,17 +28,18 @@ A IA não recebe acesso irrestrito ao terminal. Ela solicita operações por con
 - Knowledge Base: procedimentos documentados e fontes confiáveis.
 - Report Engine: relatórios locais e rastreáveis.
 
-## Adaptador de IA local (base inicial)
+## Estado da IA local e planejamento
 
-O cliente Ollama usa somente um endpoint HTTP loopback validado. A API de chat recebe uma lista explícita de mensagens e não expõe ferramentas, terminal ou execução de funções. O cliente não injeta automaticamente inventário ou dados dos relatórios. A interface conversacional e o Adaptive Task Engine continuam pendentes; esta camada é apenas o adaptador de transporte para um modelo local instalado separadamente.
+O cliente Ollama usa somente um endpoint HTTP loopback validado. O planejador recebe o pedido explicitamente fornecido e solicita ao modelo um objeto JSON com resumo, pergunta de esclarecimento ou etapas. O resultado passa por validação local de campos, limites e allowlist de identificadores. Os identificadores collect_local_inventory, inspect_diagnostic_findings e explain_windows_event são apenas propostas nesta versão; nenhum executor está conectado. Respostas inválidas ou identificadores desconhecidos são rejeitados. Nenhum inventário ou log é anexado automaticamente.
 
-## Diagnóstico baseado em evidências
+## Segurança
 
-O Diagnostic Core aplica regras transparentes ao inventário. A correlação de falha de serviço exige: inicialização configurada como automática, estado observado como parado, evento recente do log System originado pelo Service Control Manager, ID de evento em uma lista explícita de falhas e mensagem que mencione o nome ou nome de exibição do serviço. A janela atual é de 24 horas. Ausência de correspondência não prova ausência de falha; presença de correspondência não prova causa raiz. O mecanismo não altera serviços.
-
-## Primeira fatia funcional
-
-A versão 0.1 implementa apenas inventário local e verificações diagnósticas não invasivas. A interface conversacional, IA, reparos, operações administrativas, acesso remoto e backup serão integrados por etapas, sem simular funcionalidades inexistentes.
+- IA nunca recebe shell irrestrito.
+- Conteúdo de logs e eventos é dado não confiável, nunca instrução de sistema.
+- Ferramentas devem ter schemas tipados, validação de parâmetros e allowlist.
+- Ações de escrita exigem consentimento específico, pré-checagens, auditoria e verificação posterior.
+- Credenciais não são incluídas em prompts, histórico ou relatórios.
+- A resposta do modelo nunca é evidência de execução bem-sucedida.
 
 ## Princípios
 
