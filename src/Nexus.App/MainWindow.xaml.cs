@@ -33,9 +33,40 @@ public partial class MainWindow : Window
 
     private async Task InitializeAsync()
     {
-        AgentStatusText.Text = "Agente local iniciado";
+        AgentStatusText.Text = "Inventário local";
+        await RefreshAgentPipeStatusAsync();
         await RefreshInventoryAsync();
         await RefreshAiStatusAsync();
+    }
+
+    private async Task RefreshAgentPipeStatusAsync()
+    {
+        AgentPipeStatusText.Text = "Canal IPC: verificando…";
+        try
+        {
+            var status = await LocalAgentPipeClient.CheckStatusAsync();
+            AgentPipeStatusText.Text = status.Success
+                ? $"Agente conectado • v{status.AgentVersion} • {status.Mode}"
+                : "Agente respondeu, mas recusou a solicitação";
+            AgentPipeStatusText.Foreground = new SolidColorBrush(status.Success
+                ? Color.FromRgb(77, 211, 164)
+                : Color.FromRgb(245, 184, 90));
+        }
+        catch (TimeoutException)
+        {
+            AgentPipeStatusText.Text = "Agente desconectado • tempo esgotado";
+            AgentPipeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            AgentPipeStatusText.Text = "Agente desconectado • inicie NEXUSAgent --pipe-server";
+            AgentPipeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+        }
+    }
+
+    private async void AgentConnection_Click(object sender, RoutedEventArgs e)
+    {
+        await RefreshAgentPipeStatusAsync();
     }
 
     private async Task RefreshInventoryAsync()
