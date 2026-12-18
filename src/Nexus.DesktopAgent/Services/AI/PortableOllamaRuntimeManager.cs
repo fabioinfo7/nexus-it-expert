@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.Net;
 
 namespace Nexus.DesktopAgent.Services.AI;
@@ -72,8 +73,8 @@ public sealed class PortableOllamaRuntimeManager : IDisposable
             WorkingDirectory = Path.GetDirectoryName(_layout.RuntimeExecutable)!,
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
+            RedirectStandardOutput = false,
+            RedirectStandardError = false
         };
         startInfo.Environment["OLLAMA_HOST"] = "127.0.0.1:11434";
         startInfo.Environment["OLLAMA_MODELS"] = _layout.ModelsDirectory;
