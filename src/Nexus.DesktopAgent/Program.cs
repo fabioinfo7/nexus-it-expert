@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Nexus.DesktopAgent.Models;
 using Nexus.DesktopAgent.Services;
 
 namespace Nexus.DesktopAgent;
@@ -17,7 +16,7 @@ internal static class Program
     {
         if (!OperatingSystem.IsWindows())
         {
-            Console.Error.WriteLine("O NEXUS Desktop Agent 0.1 foi desenvolvido para Windows.");
+            Console.Error.WriteLine("O NEXUS Desktop Agent foi desenvolvido para Windows.");
             return 2;
         }
 
@@ -29,13 +28,11 @@ internal static class Program
 
         try
         {
-            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.1");
+            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.2");
             Console.WriteLine("Modo: inventário e diagnóstico somente leitura.");
             Console.WriteLine("Coletando informações locais...");
 
-            var scanner = new SystemInventoryService();
-            var report = scanner.Collect();
-
+            var report = new SystemInventoryService().Collect();
             var outputDirectory = Path.Combine(AppContext.BaseDirectory, "Reports");
             Directory.CreateDirectory(outputDirectory);
 
@@ -51,6 +48,8 @@ internal static class Program
             Console.WriteLine($"Discos identificados: {report.Disks.Count}");
             Console.WriteLine($"Interfaces de rede: {report.NetworkAdapters.Count}");
             Console.WriteLine($"Processos observados: {report.Processes.Count}");
+            Console.WriteLine($"Serviços registrados: {report.Services.Count}");
+            Console.WriteLine($"Entradas de inicialização: {report.StartupEntries.Count}");
             Console.WriteLine($"Alertas diagnósticos: {report.Findings.Count}");
             Console.WriteLine();
             Console.WriteLine($"Relatório salvo em: {outputPath}");
