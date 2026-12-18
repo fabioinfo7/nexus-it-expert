@@ -15,6 +15,10 @@ O projeto `Nexus.App` é a interface WPF nativa para Windows. Inicie `NEXUS.exe`
 
 Relatórios podem conter nome do computador, caminhos, dados de eventos e outras informações do ambiente. Revise o conteúdo antes de compartilhar. O histórico é armazenado na pasta `Reports/History` ao lado do aplicativo; use uma pasta com permissão de gravação.
 
+## Canal local com o agente (base IPC 1.7)
+
+`NEXUSAgent.exe --pipe-server` inicia o pipe nomeado `NexusAgent-v1`, com `PipeOptions.CurrentUserOnly`, limite de 4 KB e protocolo JSON estrito. Nesta entrega, o único pedido aceito é `status`; comandos, scripts, IDs de ferramentas, argumentos e reparos são rejeitados. O canal é uma base de transporte, não uma autorização de execução. Processos sob a mesma conta Windows ainda pertencem ao mesmo limite de confiança; autenticação da UI/processo e IPC com privilégios elevados continuam pendentes.
+
 ## Estado técnico
 - Inventário local Windows e relatório JSON.
 - Diagnóstico baseado em evidências e recomendações.

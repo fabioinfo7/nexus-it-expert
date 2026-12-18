@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Nexus.DesktopAgent.Services;
 using Nexus.DesktopAgent.Services.AI;
 using Nexus.DesktopAgent.Services.Repairs;
+using Nexus.DesktopAgent.Services.Security;
 using Nexus.DesktopAgent.Services.Tools;
 
 namespace Nexus.DesktopAgent;
@@ -23,6 +24,7 @@ internal static class Program
             return 2;
         }
         if (args.Length > 0 && args[0] is "--help" or "-h") { PrintHelp(); return 0; }
+        if (args.Length > 0 && args[0] == "--pipe-server") return await RunPipeServerAsync();
         if (args.Length > 0 && args[0] == "--repair-preflight") return RunRepairPreflight(args);
         if (args.Length > 0 && args[0] == "--support-plan") return RunSupportPlan(string.Join(' ', args.Skip(1)).Trim());
         if (args.Length > 0 && args[0] == "--support-evidence") return RunSupportEvidence(string.Join(' ', args.Skip(1)).Trim());
@@ -66,6 +68,17 @@ internal static class Program
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine($"Falha ao coletar inventário: {ex.Message}"); return 1; }
+    }
+
+    private static async Task<int> RunPipeServerAsync()
+    {
+        using var shutdown = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, eventArgs) => { eventArgs.Cancel = true; shutdown.Cancel(); };
+        Console.WriteLine($"NEXUS Agent IPC v1 aguardando conexão no pipe {LocalAgentPipeServer.PipeName}.");
+        Console.WriteLine("Acesso CurrentUserOnly; protocolo somente status. Ctrl+C encerra.");
+        try { await new LocalAgentPipeServer().RunAsync(shutdown.Token); return 0; }
+        catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { return 0; }
+        catch (Exception ex) { Console.Error.WriteLine($"Falha no canal local: {ex.Message}"); return 1; }
     }
 
     private static int RunRepairPreflight(string[] args)
@@ -172,7 +185,8 @@ internal static class Program
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --repair-preflight operação [serviceName] | --support-guide <sintoma> | --support-plan <sintoma> | --support-evidence <procedure-id> | --ai-status | --ai-models | --ai-assist <problema>]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --pipe-server | --repair-preflight operação [serviceName] | --support-guide <sintoma> | --support-plan <sintoma> | --support-evidence <procedure-id> | --ai-status | --ai-models | --ai-assist <problema>]");
+        Console.WriteLine("--pipe-server  Inicia canal IPC local CurrentUserOnly (status somente leitura).");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
         Console.WriteLine("--repair-preflight  Executa pré-checagens locais somente leitura para um procedimento de reparo.");
         Console.WriteLine("--support-guide  Busca procedimentos de suporte sem executar reparos.");
