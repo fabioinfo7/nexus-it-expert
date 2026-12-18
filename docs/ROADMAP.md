@@ -9,11 +9,10 @@
 - [x] 1.7 — IPC local CurrentUserOnly com protocolo limitado a status.
 - [x] 1.8 — WinRM HTTPS e inventário remoto somente leitura.
 - [x] 1.9 — Central de computadores, histórico remoto, status persistente e comparação de snapshots.
-- [x] 1.10–1.11 — Exportação HTML/JSON de inventário remoto e comparação de coletas selecionadas (CI validado).
+- [x] 1.10–1.12 — Exportação HTML/JSON, comparação de snapshots e testes automatizados (CI validado).
 
 ## Em desenvolvimento
-- [ ] 1.12 — Testes automatizados para exportação e comparação de inventários.
-- [ ] 1.13 — Melhorias da Central de computadores: busca, filtros e resumo visual dos ativos.
+- [x] 1.13 — Melhorias da Central de computadores: busca, filtros e resumo visual dos ativos (aguardando validação CI).
 - [ ] 1.14 — Consulta remota detalhada de serviços e processos, ainda somente leitura.
 - [ ] 1.15 — Hardening do canal remoto, identidade do agente e auditoria durável.
 

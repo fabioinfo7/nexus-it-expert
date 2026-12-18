@@ -23,6 +23,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly TextBlock assetSummary = new() { Foreground = B("#C5D5E8"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
     private readonly Button check = new() { Content = "Verificar selecionado" };
     private readonly Button collect = new() { Content = "Coletar inventário" };
+    private readonly Button detailsRemote = new() { Content = "Detalhar serviços/processos" };
     private readonly Button exportHtml = new() { Content = "Exportar HTML" };
     private readonly Button exportJson = new() { Content = "Exportar JSON" };
     private readonly Button compare = new() { Content = "Comparar selecionadas" };
@@ -79,10 +80,11 @@ public sealed class RemoteComputerCenterWindow : Window
         StyleAction(check); check.Click += async (_, _) => await CheckSelectedAsync();
         var all = new Button { Content = "Verificar todos" }; StyleAction(all); all.Click += async (_, _) => await CheckAllAsync();
         StyleAction(collect); collect.Click += async (_, _) => await CollectAsync();
+        StyleAction(detailsRemote); detailsRemote.Click += async (_, _) => await ShowRemoteDetailsAsync();
         var remove = new Button { Content = "Remover cadastro" }; StyleAction(remove); remove.Click += (_, _) => RemoveSelected();
         StyleAction(exportHtml); exportHtml.Click += (_, _) => ExportSelected("html");
         StyleAction(exportJson); exportJson.Click += (_, _) => ExportSelected("json");
-        actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(exportHtml); actions.Children.Add(exportJson); actions.Children.Add(remove); panel.Children.Add(actions);
+        actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(detailsRemote); actions.Children.Add(exportHtml); actions.Children.Add(exportJson); actions.Children.Add(remove); panel.Children.Add(actions);
         feedback.Text = "Selecione uma estação para ver detalhes."; feedback.Foreground = B("#91A0B8"); feedback.TextWrapping = TextWrapping.Wrap; feedback.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(feedback);
         panel.Children.Add(Section("DETALHES DA ESTAÇÃO")); panel.Children.Add(details);
         panel.Children.Add(Section("HISTÓRICO DE INVENTÁRIOS"));
@@ -158,6 +160,27 @@ public sealed class RemoteComputerCenterWindow : Window
         if (Target is not string t) return; collect.IsEnabled = false; feedback.Text = $"Coletando inventário somente leitura de {t}…";
         try { var result = await RemoteInventoryClient.CollectAsync(t); var path = history.Save(result); feedback.Text = $"Inventário salvo localmente: {System.IO.Path.GetFileName(path)}"; feedback.Foreground = B("#4DD3A4"); Reload(t); ShowDetails(); }
         catch (Exception ex) { feedback.Text = $"Falha no inventário: {ex.Message}"; feedback.Foreground = B("#F5B85A"); } finally { collect.IsEnabled = true; }
+    }
+
+    private async Task ShowRemoteDetailsAsync()
+    {
+        if (Target is not string t) return;
+        detailsRemote.IsEnabled = false;
+        feedback.Text = $"Consultando serviços e processos de {t} (somente leitura)…";
+        try
+        {
+            var result = await RemoteSystemDetailsClient.CollectAsync(t);
+            var window = new RemoteSystemDetailsWindow(t, result) { Owner = this };
+            window.ShowDialog();
+            feedback.Text = $"Consulta detalhada concluída para {t}. Nenhuma alteração foi realizada.";
+            feedback.Foreground = B("#4DD3A4");
+        }
+        catch (Exception ex)
+        {
+            feedback.Text = $"Falha na consulta detalhada: {ex.Message}";
+            feedback.Foreground = B("#F5B85A");
+        }
+        finally { detailsRemote.IsEnabled = true; }
     }
 
     private void RemoveSelected()
@@ -260,4 +283,44 @@ public sealed class RemoteComputerCenterWindow : Window
 public partial class MainWindow
 {
     private void ComputerCenter_Click(object sender, RoutedEventArgs e) => new RemoteComputerCenterWindow { Owner = this }.ShowDialog();
+}
+
+
+public sealed class RemoteSystemDetailsWindow : Window
+{
+    public RemoteSystemDetailsWindow(string target, RemoteSystemDetailsResult result)
+    {
+        Title = $"NEXUS • Serviços e processos • {target}";
+        Width = 1040; Height = 720; MinWidth = 760; MinHeight = 520;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B1020")!);
+        var root = new DockPanel { Margin = new Thickness(18) };
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        header.Children.Add(new TextBlock { Text = "CONSULTA REMOTA • SOMENTE LEITURA", Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66CFEF")!), FontSize = 10, FontWeight = FontWeights.Bold });
+        header.Children.Add(new TextBlock { Text = target, Foreground = Brushes.White, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 5, 0, 4) });
+        header.Children.Add(new TextBlock { Text = $"Coletado em {result.CollectedAt.ToLocalTime():dd/MM/yyyy HH:mm:ss} • {result.Services.GetArrayLength()} serviços • {result.Processes.GetArrayLength()} processos", Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#91A0B8")!) });
+        DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
+        var tabs = new TabControl();
+        tabs.Items.Add(CreateTab("SERVIÇOS", result.Services));
+        tabs.Items.Add(CreateTab("PROCESSOS", result.Processes));
+        root.Children.Add(tabs);
+        Content = root;
+    }
+
+    private static TabItem CreateTab(string title, JsonElement data)
+    {
+        var text = new TextBox
+        {
+            Text = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }),
+            IsReadOnly = true, AcceptsReturn = true, AcceptsTab = true,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            FontFamily = new FontFamily("Consolas"), FontSize = 12,
+            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D1728")!),
+            Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D5E2F2")!),
+            BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#25334B")!),
+            Padding = new Thickness(12)
+        };
+        return new TabItem { Header = title, Content = text };
+    }
 }
