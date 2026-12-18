@@ -15,8 +15,10 @@
 - [x] Inclusão dos resultados no relatório JSON.
 - [x] Build e testes automatizados no GitHub Actions (Windows).
 - [x] Scanner de programas instalados via Registro (HKLM/HKCU, 32/64 bits).
-- [ ] Scanner de atualizações instaladas e drivers.
-- [ ] Diagnóstico de inicialização e tarefas agendadas.
+- [x] Scanner de drivers Plug and Play assinados via WMI.
+- [x] Scanner inicial de hotfixes via Win32_QuickFixEngineering (cobertura parcial documentada).
+- [x] Scanner inicial de tarefas agendadas via cache do Task Scheduler.
+- [ ] Diagnóstico aprofundado de inicialização e tarefas (estado, gatilhos e histórico).
 - [ ] Relatórios com severidade, evidências e nível de confiança.
 - [ ] Validação funcional no Windows 11 real.
 

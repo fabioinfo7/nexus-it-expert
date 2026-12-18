@@ -28,7 +28,7 @@ internal static class Program
 
         try
         {
-            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.2");
+            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.3");
             Console.WriteLine("Modo: inventário e diagnóstico somente leitura.");
             Console.WriteLine("Coletando informações locais...");
 
@@ -51,6 +51,9 @@ internal static class Program
             Console.WriteLine($"Serviços registrados: {report.Services.Count}");
             Console.WriteLine($"Entradas de inicialização: {report.StartupEntries.Count}");
             Console.WriteLine($"Programas instalados identificados: {report.InstalledPrograms.Count}");
+            Console.WriteLine($"Drivers identificados: {report.Drivers.Count}");
+            Console.WriteLine($"Atualizações/hotfixes identificados: {report.InstalledUpdates.Count}");
+            Console.WriteLine($"Tarefas agendadas identificadas: {report.ScheduledTasks.Count}");
             Console.WriteLine($"Eventos recentes (avisos/erros): {report.RecentEvents.Count}");
             Console.WriteLine($"Alertas diagnósticos: {report.Findings.Count}");
             Console.WriteLine();

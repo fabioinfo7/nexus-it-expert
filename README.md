@@ -4,8 +4,8 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.2.0-dev  
-**Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, inicialização e eventos recentes.
+**Versão:** 0.3.0-dev  
+**Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, programas, drivers, atualizações, tarefas agendadas e eventos recentes.
 
 ### Recursos implementados no código
 - Identificação do computador, usuário da sessão e versão do Windows.
@@ -13,6 +13,9 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Leitura das definições de serviços registradas no Windows e estado real consultado pelo Service Control Manager.
 - Leitura das entradas Run/RunOnce do usuário atual e de todos os usuários.
 - Inventário de programas registrados no Windows (HKLM/HKCU, visões 32/64 bits), sem executar comandos de instalação ou remoção.
+- Inventário de drivers Plug and Play assinados via WMI, com dispositivo, fabricante, versão, data, INF e assinatura quando disponíveis.
+- Inventário de hotfixes retornados por `Win32_QuickFixEngineering`.
+- Listagem limitada de tarefas agendadas a partir do cache do Task Scheduler, com caminho, identificador e presença do arquivo de definição.
 - Amostra limitada de avisos e erros dos logs System e Application, dos últimos sete dias (até 75 por log).
 - Diagnóstico inicial de espaço livre em disco.
 - Relatório JSON salvo localmente.
@@ -22,14 +25,14 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - A coleta de eventos é limitada a System e Application; não substitui uma análise forense completa.
 - Eventos podem conter nomes de usuário, caminhos, nomes de dispositivos e outros dados sensíveis. O relatório permanece local e deve ser protegido.
 - Entradas de inicialização são apenas listadas. O NEXUS nunca executa os comandos encontrados.
-- Atualizações instaladas, drivers e tarefas agendadas ainda não foram inventariados. Programas portáteis ou aplicativos que não registram a desinstalação no Registro podem não aparecer.
+- A consulta `Win32_QuickFixEngineering` não representa todos os canais/tipos de atualização do Windows. O scanner de tarefas consulta o cache do Agendador e não informa estado de execução, gatilhos ou próxima execução. Drivers sem metadados WMI não aparecem. Programas portáteis ou aplicativos que não registram a desinstalação no Registro podem não aparecer.
 - A compilação automatizada no GitHub não substitui a validação no seu Windows 11 real.
 
 ## Segurança e privacidade
 - Não executa reparos nem altera Registro, serviços, processos, firewall ou configurações.
 - Não solicita nem armazena credenciais.
 - Não envia inventário ou logs para a internet.
-- Os relatórios podem conter nome do computador, usuário, processos, nomes de serviços, caminhos de programas, eventos e interfaces de rede. Proteja os arquivos e revise antes de compartilhar.
+- Os relatórios podem conter nome do computador, usuário, processos, nomes de serviços, caminhos de programas e tarefas, identificadores de dispositivos, eventos e interfaces de rede. Proteja os arquivos e revise antes de compartilhar.
 
 ## Requisitos
 - Windows 10/11 x64.

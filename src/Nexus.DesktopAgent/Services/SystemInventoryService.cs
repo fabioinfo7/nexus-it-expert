@@ -16,10 +16,12 @@ public sealed class SystemInventoryService
         var configurationScanner = new WindowsConfigurationScanner();
         var eventScanner = new WindowsEventLogScanner();
         var programScanner = new InstalledProgramScanner();
+        var hardwareScanner = new WindowsHardwareInventoryScanner();
+        var taskScanner = new ScheduledTaskScanner();
 
         return new InventoryReport(
             Product: "NEXUS IT EXPERT",
-            Version: "0.2.0-dev",
+            Version: "0.3.0-dev",
             CollectedAt: DateTimeOffset.Now,
             Computer: CollectComputerInfo(),
             OperatingSystem: CollectOperatingSystemInfo(),
@@ -29,6 +31,9 @@ public sealed class SystemInventoryService
             Services: configurationScanner.CollectServices(),
             StartupEntries: configurationScanner.CollectStartupEntries(),
             InstalledPrograms: programScanner.Collect(),
+            Drivers: hardwareScanner.CollectDrivers(),
+            InstalledUpdates: hardwareScanner.CollectInstalledUpdates(),
+            ScheduledTasks: taskScanner.Collect(),
             RecentEvents: eventScanner.CollectRecentWarningsAndErrors(),
             Findings: findings);
     }

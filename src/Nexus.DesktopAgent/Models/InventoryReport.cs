@@ -12,6 +12,9 @@ public sealed record InventoryReport(
     IReadOnlyList<ServiceInfo> Services,
     IReadOnlyList<StartupEntryInfo> StartupEntries,
     IReadOnlyList<InstalledProgramInfo> InstalledPrograms,
+    IReadOnlyList<DriverInfo> Drivers,
+    IReadOnlyList<WindowsUpdateInfo> InstalledUpdates,
+    IReadOnlyList<ScheduledTaskInfo> ScheduledTasks,
     IReadOnlyList<EventLogRecordInfo> RecentEvents,
     IReadOnlyList<DiagnosticFinding> Findings);
 
@@ -71,6 +74,27 @@ public sealed record InstalledProgramInfo(
     string? InstallLocation,
     string Scope,
     string RegistryKeyPath);
+
+public sealed record DriverInfo(
+    string DeviceName,
+    string? Manufacturer,
+    string? DriverVersion,
+    string? DriverDate,
+    string? InfName,
+    bool? IsSigned,
+    string? DeviceId);
+
+public sealed record WindowsUpdateInfo(
+    string HotFixId,
+    string? Description,
+    string? InstalledOn,
+    string? InstalledBy,
+    string? Caption);
+
+public sealed record ScheduledTaskInfo(
+    string TaskPath,
+    string? TaskId,
+    bool DefinitionFilePresent);
 
 public sealed record EventLogRecordInfo(
     string LogName,
