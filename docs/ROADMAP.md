@@ -14,10 +14,10 @@
 - [x] 1.1 — Gate de autorização explícita, escopo vinculado e uso único.
 - [x] 1.2 — Planejamento tipado de reparos em modo dry-run.
 - [x] 1.3 — Pré-checagens reais para procedimentos de reparo, somente leitura.
-- [ ] 1.4 — Primeira interface desktop WPF, dashboard e chat Ollama (em validação).
+- [x] 1.4 — Interface desktop WPF, dashboard e chat Ollama.
+- [x] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON.
 
 ## Próximas entregas
-- [ ] 1.5 — Diagnóstico detalhado, histórico e relatórios exportáveis integrados à UI.
 - [ ] 1.6 — Fluxo local autenticado de aprovação e execução controlada das primeiras operações.
 - [ ] 1.7 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
 - [ ] 1.8 — Gerenciamento remoto autenticado, privilégios mínimos e autorização por operação.

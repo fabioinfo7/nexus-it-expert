@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>NEXUS</AssemblyName>
     <RootNamespace>Nexus.App</RootNamespace>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
 </Project>

@@ -1,11 +1,21 @@
-# NEXUS Desktop UI — Direção visual 1.4
+# NEXUS Desktop UI — versão 1.5
 
-Interface desktop premium, tecnológica e profissional: tema escuro azul-marinho, superfícies em camadas, bordas discretas, acentos ciano, tipografia Segoe UI, hierarquia clara e espaçamento generoso.
+## Identidade visual
+- Interface WPF nativa, tema azul-marinho escuro, painéis discretos e acento ciano.
+- Navegação lateral: Visão geral, NEXUS AI, Diagnóstico, Reparos e ações, Histórico e Relatórios.
+- Tipografia Segoe UI, hierarquia visual clara e densidade adequada para suporte técnico.
 
-Navegação: Visão geral, NEXUS AI, Diagnóstico, Reparos e ações, Histórico e Relatórios.
+## Fluxos conectados
+- Visão geral: inventário local read-only e indicadores.
+- NEXUS AI: chat com Ollama local, quando disponível.
+- Diagnóstico: achados reais com código, severidade, confiança, evidências e recomendação.
+- Histórico: snapshots locais das últimas 30 coletas.
+- Relatórios: exportação HTML legível e JSON estruturado, com escolha explícita do destino.
+- Reparos: informativo; operações de escrita continuam bloqueadas.
 
-O dashboard consulta o inventário real do Desktop Agent e apresenta processador, memória, processos, achados, Windows, discos, rede e serviços. O chat conversa com o modelo Ollama local detectado. A IA recebe apenas as mensagens do chat; inventário e logs não são enviados automaticamente.
-
-As páginas de diagnóstico detalhado, reparos, histórico e relatórios estão preparadas visualmente, mas identificadas como em construção até a integração real. Nenhuma ação de escrita é habilitada nesta versão.
-
-Evolução: evidências detalhadas, fluxo autenticado de aprovação, pré-checagens e planos de reparo, histórico persistente, relatórios exportáveis, voz e gerenciamento remoto.
+## Privacidade e segurança
+- Os snapshots ficam em Reports/History ao lado do executável; a aplicação precisa de permissão de gravação.
+- O HTML exportado inclui evidências e resumo de inventário; o JSON contém o relatório completo.
+- O usuário escolhe o caminho do arquivo exportado e deve revisar dados locais antes de compartilhar.
+- Nenhum relatório é enviado automaticamente.
+- A UI não executa reparos nesta versão.
