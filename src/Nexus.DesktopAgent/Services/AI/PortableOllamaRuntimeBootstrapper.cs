@@ -25,7 +25,7 @@ public sealed class PortableOllamaRuntimeBootstrapper
     public PortableOllamaRuntimeBootstrapper(HttpClient httpClient, string applicationDirectory)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
-        if (!string.IsNullOrWhiteSpace(httpClient.BaseAddress))
+        if (httpClient.BaseAddress is not null)
             throw new ArgumentException("Use um HttpClient sem BaseAddress para consultar a API oficial.", nameof(httpClient));
         _http = httpClient;
         _runtimeDirectory = Path.Combine(Path.GetFullPath(applicationDirectory), "Runtime", "Ollama");
