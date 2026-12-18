@@ -17,6 +17,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<FindingItem> findings = [];
     private readonly List<AiChatMessage> conversation = [];
     private readonly LocalReportStore reportStore = new();
+    private readonly SecurityAuditStore securityAudit = new();
+    private readonly string sessionId = Guid.NewGuid().ToString("N");
     private OllamaRuntimeClient? aiClient;
     private string selectedModel = string.Empty;
     private InventoryReport? currentReport;
@@ -74,6 +76,7 @@ public partial class MainWindow : Window
             if (currentPage == "diagnostics") ShowDiagnostics();
             if (currentPage == "history") ShowHistory();
             if (currentPage == "reports") ShowReports();
+            if (currentPage == "security") ShowSecurity();
         }
         catch (Exception ex)
         {
@@ -110,18 +113,63 @@ public partial class MainWindow : Window
         currentPage = page;
         DashboardPage.Visibility = page == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ChatPage.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", _ => "NEXUS" };
+        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", _ => "NEXUS" };
         PlaceholderTitle.Text = PageTitle.Text;
         PlaceholderContent.Children.Clear();
         if (page == "diagnostics") ShowDiagnostics();
         else if (page == "history") ShowHistory();
         else if (page == "reports") ShowReports();
+        else if (page == "security") ShowSecurity();
         else if (page == "repairs")
         {
             PlaceholderDescription.Text = "Os planos de reparo tipados e as pré-checagens estão disponíveis no núcleo, mas a execução permanece bloqueada. Esta tela não autoriza alterações.";
             AddInfo("Proteção ativa", "Nenhum serviço será reiniciado, cache DNS limpo, arquivo alterado ou comando SFC/DISM executado nesta versão.");
         }
+    }
+
+
+    private void ShowSecurity()
+    {
+        PlaceholderTitle.Text = "Central de segurança e autorização";
+        PlaceholderDescription.Text = "A NEXUS identifica o operador Windows e registra solicitações locais de autorização. Nesta versão, confirmar uma solicitação NÃO libera nem executa reparos.";
+        var identity = securityAudit.GetCurrentIdentity();
+        AddInfo("Operador desta sessão", $"{identity.DisplayName}\\nSID: {identity.Sid ?? "Não disponível"}\\nComputador: {Environment.MachineName}");
+        AddInfo("Proteção atual", "Execução de reparos: BLOQUEADA. Operações Restricted: BLOQUEADAS. A confirmação abaixo registra somente uma intenção auditável; não cria grant, não chama ferramentas e não altera o Windows.");
+        AddInfo("Solicitar autorização para uma operação", "Escolha uma operação para registrar a intenção. A tela apresentará o impacto e pedirá confirmação explícita. Nenhuma alteração será executada.");
+        AddSecurityRequestButton("Reiniciar um serviço do Windows", "restart_service", "Interrupção temporária do serviço e possíveis aplicativos dependentes. O nome do serviço e as pré-checagens ainda serão definidos em uma etapa posterior.");
+        AddSecurityRequestButton("Limpar o cache DNS", "flush_dns_cache", "O cache DNS local será esvaziado; consultas seguintes precisarão ser refeitas. A conectividade não será alterada nesta versão.");
+        AddSecurityRequestButton("Reparar arquivos do Windows", "repair_system_files", "A verificação pode consumir CPU e disco por vários minutos e, quando habilitada futuramente, poderá modificar arquivos protegidos do sistema.");
+        AddInfo("Auditoria local", $"Arquivo: {securityAudit.AuditFilePath}\\nA auditoria registra horário, operador/SID, computador, operação e estado. Não grava credenciais, tokens, códigos ou argumentos.");
+    }
+
+    private void AddSecurityRequestButton(string title, string operationId, string impact)
+    {
+        var button = new Button
+        {
+            Content = $"Registrar solicitação • {title}",
+            Style = (Style)FindResource("Primary"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 6, 0, 6),
+            Padding = new Thickness(14, 9, 14, 9)
+        };
+        button.Click += (_, _) =>
+        {
+            var identity = securityAudit.GetCurrentIdentity();
+            var message = $"Operação: {title}\\nComputador-alvo: {Environment.MachineName} (local)\\nOperador: {identity.DisplayName}\\n\\nImpacto previsto:\\n{impact}\\n\\nCONFIRMAR registra apenas a solicitação na auditoria. Não aprova nem executa a operação.";
+            if (MessageBox.Show(this, message, "NEXUS — Solicitação de autorização", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            try
+            {
+                securityAudit.RecordRequest(operationId, title, Environment.MachineName, impact, sessionId);
+                MessageBox.Show(this, "Solicitação registrada na auditoria local. Nenhuma autorização de execução foi emitida e nenhuma alteração foi realizada.", "NEXUS — Registro concluído", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Não foi possível registrar a solicitação: {ex.Message}", "NEXUS — Auditoria", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        };
+        PlaceholderContent.Children.Add(button);
     }
 
     private void ShowDiagnostics()

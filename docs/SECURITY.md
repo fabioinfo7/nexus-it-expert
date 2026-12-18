@@ -50,3 +50,14 @@ Relatórios podem conter hostname, nome de usuário, caminhos, processos, servi�
 
 ## Planejamento de reparos 1.2
 O catálogo gera apenas planos não executáveis. Pré-checagens aparecem como `NotRun`; não são simuladas como concluídas. Nenhuma ação é executada e nenhum comando arbitrário é aceito. A execução permanece bloqueada até existir interface local confiável, autenticação do operador, autorização vinculada à operação, pré-checagens reais e validação posterior.
+
+
+## Segurança e autorização pela interface — 1.6
+
+- A interface desktop identifica o usuário Windows atual e exibe o SID quando disponível.
+- A área Segurança permite registrar solicitações explícitas para operações previamente cadastradas.
+- Cada registro é acrescentado a um arquivo JSONL em `%LOCALAPPDATA%\\NEXUS\\Audit`, com horário UTC, usuário/SID, computador, sessão, operação e estado.
+- A auditoria não armazena argumentos, credenciais, códigos de confirmação ou tokens.
+- O botão de confirmação registra somente uma solicitação. Ele **não** aprova, não emite grant, não chama o ApprovalGate e não executa reparos.
+- Execução continua bloqueada: a interface WPF ainda não possui um canal IPC autenticado e protegido até o agente, nem autenticação forte contra adulteração do processo. O gate existente continua isolado e não é apresentado como uma fronteira de segurança pronta para produção.
+- O arquivo de auditoria fica no perfil local do operador e usa as permissões herdadas da pasta de dados do usuário. Isso não equivale a armazenamento inviolável; administradores locais ou processos com o mesmo nível de privilégio podem alterar arquivos.

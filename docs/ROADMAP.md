@@ -15,10 +15,10 @@
 - [x] 1.2 — Planejamento tipado de reparos em modo dry-run.
 - [x] 1.3 — Pré-checagens reais para procedimentos de reparo, somente leitura.
 - [x] 1.4 — Interface desktop WPF, dashboard e chat Ollama.
-- [ ] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON (em validação).
+- [x] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON (CI validado).
 
 ## Próximas entregas
-- [ ] 1.6 — Fluxo local autenticado de aprovação e execução controlada das primeiras operações.
+- [ ] 1.6 — Identidade Windows, auditoria durável e interface de solicitação de autorização (execução ainda bloqueada).
 - [ ] 1.7 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
 - [ ] 1.8 — Gerenciamento remoto autenticado, privilégios mínimos e autorização por operação.
 - [ ] 1.9 — Empacotamento portátil para SSD externo e configuração adaptativa.
