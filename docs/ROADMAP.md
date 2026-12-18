@@ -14,7 +14,8 @@
 - [x] 1.14 — Consulta remota detalhada de serviços e processos, somente leitura (CI validado).
 
 ## Em desenvolvimento
-- [ ] 1.15 — Auditoria durável das consultas remotas, com identidade do operador, resultado e contagens; sem credenciais ou dados coletados.
+- [x] 1.15 — Auditoria durável das consultas remotas, com identidade do operador, resultado e contagens; sem credenciais ou dados coletados (CI validado).
+- [ ] 1.16 — Interface tabular de serviços/processos, pesquisa, filtros e indicadores de recursos (somente leitura).
 
 ## Futuras fases
 - [ ] Backup e recuperação com manifesto, hashes, retomada e restauração segura.

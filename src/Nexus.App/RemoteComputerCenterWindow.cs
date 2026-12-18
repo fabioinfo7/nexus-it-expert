@@ -303,39 +303,283 @@ public partial class MainWindow
 
 public sealed class RemoteSystemDetailsWindow : Window
 {
+    private static readonly SolidColorBrush Surface = Brush("#0D1728");
+    private static readonly SolidColorBrush Border = Brush("#25334B");
+    private static readonly SolidColorBrush Muted = Brush("#91A0B8");
+    private static readonly SolidColorBrush Accent = Brush("#66CFEF");
+    private static readonly SolidColorBrush ForegroundText = Brush("#D5E2F2");
+
+    private readonly List<RemoteServiceRow> allServices;
+    private readonly List<RemoteProcessRow> allProcesses;
+    private readonly DataGrid servicesGrid = CreateGrid();
+    private readonly DataGrid processesGrid = CreateGrid();
+    private readonly TextBox serviceSearch = CreateSearchBox("Pesquisar serviço, nome ou estado...");
+    private readonly TextBox processSearch = CreateSearchBox("Pesquisar processo ou PID...");
+    private readonly ComboBox serviceState = CreateFilter(new[] { "Todos os estados", "Em execução", "Parados", "Pausados" });
+    private readonly TextBlock serviceSummary = CreateSummary();
+    private readonly TextBlock processSummary = CreateSummary();
+
     public RemoteSystemDetailsWindow(string target, RemoteSystemDetailsResult result)
     {
         Title = $"NEXUS • Serviços e processos • {target}";
-        Width = 1040; Height = 720; MinWidth = 760; MinHeight = 520;
+        Width = 1180; Height = 780; MinWidth = 850; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0B1020")!);
-        var root = new DockPanel { Margin = new Thickness(18) };
-        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        header.Children.Add(new TextBlock { Text = "CONSULTA REMOTA • SOMENTE LEITURA", Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#66CFEF")!), FontSize = 10, FontWeight = FontWeights.Bold });
-        header.Children.Add(new TextBlock { Text = target, Foreground = Brushes.White, FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 5, 0, 4) });
-        header.Children.Add(new TextBlock { Text = $"Coletado em {result.CollectedAt.ToLocalTime():dd/MM/yyyy HH:mm:ss} • {result.Services.GetArrayLength()} serviços • {result.Processes.GetArrayLength()} processos", Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#91A0B8")!) });
-        DockPanel.SetDock(header, Dock.Top); root.Children.Add(header);
-        var tabs = new TabControl();
-        tabs.Items.Add(CreateTab("SERVIÇOS", result.Services));
-        tabs.Items.Add(CreateTab("PROCESSOS", result.Processes));
+        Background = Brush("#0B1020");
+
+        allServices = result.Services.EnumerateArray().Select(RemoteServiceRow.From).ToList();
+        allProcesses = result.Processes.EnumerateArray().Select(RemoteProcessRow.From).ToList();
+
+        var root = new DockPanel { Margin = new Thickness(20) };
+        var header = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        header.Children.Add(new TextBlock
+        {
+            Text = "CONSULTA REMOTA  /  SOMENTE LEITURA",
+            Foreground = Accent, FontSize = 10, FontWeight = FontWeights.Bold
+        });
+        header.Children.Add(new TextBlock
+        {
+            Text = target, Foreground = Brushes.White, FontSize = 23,
+            FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 5, 0, 4)
+        });
+        header.Children.Add(new TextBlock
+        {
+            Text = $"Coletado em {result.CollectedAt.ToLocalTime():dd/MM/yyyy HH:mm:ss}   •   {allServices.Count:N0} serviços   •   {allProcesses.Count:N0} processos",
+            Foreground = Muted, FontSize = 12
+        });
+        DockPanel.SetDock(header, Dock.Top);
+        root.Children.Add(header);
+
+        var footer = new TextBlock
+        {
+            Text = "Dados coletados no momento da consulta. CPU representa o tempo acumulado do processo, não percentual em tempo real. Nenhuma alteração foi realizada no computador remoto.",
+            Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(footer);
+
+        var tabs = new TabControl { Background = Brush("#121A2B"), BorderBrush = Border };
+        tabs.Items.Add(BuildServicesTab());
+        tabs.Items.Add(BuildProcessesTab());
         root.Children.Add(tabs);
         Content = root;
+
+        ApplyServiceFilter();
+        ApplyProcessFilter();
     }
 
-    private static TabItem CreateTab(string title, JsonElement data)
+    private TabItem BuildServicesTab()
     {
-        var text = new TextBox
+        ConfigureGrid(servicesGrid);
+        AddColumn(servicesGrid, "Nome do serviço", "Name", 190);
+        AddColumn(servicesGrid, "Nome de exibição", "DisplayName", 260);
+        AddColumn(servicesGrid, "Estado", "State", 110);
+        AddColumn(servicesGrid, "Inicialização", "StartMode", 120);
+        AddColumn(servicesGrid, "PID", "ProcessId", 75);
+        AddColumn(servicesGrid, "Código de saída", "ExitCode", 110);
+
+        var panel = new DockPanel { Margin = new Thickness(12) };
+        var toolbar = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        toolbar.Children.Add(new TextBlock
         {
-            Text = JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }),
-            IsReadOnly = true, AcceptsReturn = true, AcceptsTab = true,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            FontFamily = new FontFamily("Consolas"), FontSize = 12,
-            Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#0D1728")!),
-            Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D5E2F2")!),
-            BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#25334B")!),
-            Padding = new Thickness(12)
-        };
-        return new TabItem { Header = title, Content = text };
+            Text = "SERVIÇOS DO WINDOWS", Foreground = Accent,
+            FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8)
+        });
+        serviceSearch.TextChanged += (_, _) => ApplyServiceFilter();
+        serviceState.SelectedIndex = 0;
+        serviceState.SelectionChanged += (_, _) => ApplyServiceFilter();
+        var filters = new DockPanel();
+        filters.LastChildFill = true;
+        serviceState.Width = 165;
+        DockPanel.SetDock(serviceState, Dock.Right);
+        filters.Children.Add(serviceState);
+        filters.Children.Add(serviceSearch);
+        toolbar.Children.Add(filters);
+        serviceSummary.Margin = new Thickness(0, 8, 0, 0);
+        toolbar.Children.Add(serviceSummary);
+        DockPanel.SetDock(toolbar, Dock.Top);
+        panel.Children.Add(toolbar);
+        panel.Children.Add(servicesGrid);
+        return new TabItem { Header = $"  SERVIÇOS  ({allServices.Count:N0})  ", Content = panel };
     }
+
+    private TabItem BuildProcessesTab()
+    {
+        ConfigureGrid(processesGrid);
+        AddColumn(processesGrid, "Processo", "ProcessName", 220);
+        AddColumn(processesGrid, "PID", "Id", 80);
+        AddColumn(processesGrid, "CPU acumulada", "CpuTime", 125);
+        AddColumn(processesGrid, "Memória", "Memory", 125);
+        AddColumn(processesGrid, "Handles", "Handles", 90);
+        AddColumn(processesGrid, "Threads", "ThreadCount", 90);
+
+        var panel = new DockPanel { Margin = new Thickness(12) };
+        var toolbar = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+        toolbar.Children.Add(new TextBlock
+        {
+            Text = "PROCESSOS EM EXECUÇÃO", Foreground = Accent,
+            FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8)
+        });
+        processSearch.TextChanged += (_, _) => ApplyProcessFilter();
+        toolbar.Children.Add(processSearch);
+        processSummary.Margin = new Thickness(0, 8, 0, 0);
+        toolbar.Children.Add(processSummary);
+        DockPanel.SetDock(toolbar, Dock.Top);
+        panel.Children.Add(toolbar);
+        panel.Children.Add(processesGrid);
+        return new TabItem { Header = $"  PROCESSOS  ({allProcesses.Count:N0})  ", Content = panel };
+    }
+
+    private void ApplyServiceFilter()
+    {
+        var query = serviceSearch.Text.Trim();
+        var state = serviceState.SelectedItem?.ToString() ?? "Todos os estados";
+        var filtered = allServices.Where(item =>
+            (query.Length == 0 ||
+             item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             item.State.Contains(query, StringComparison.OrdinalIgnoreCase)) &&
+            (state == "Todos os estados" ||
+             state == "Em execução" && item.State.Equals("Running", StringComparison.OrdinalIgnoreCase) ||
+             state == "Parados" && item.State.Equals("Stopped", StringComparison.OrdinalIgnoreCase) ||
+             state == "Pausados" && item.State.Equals("Paused", StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(item => item.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        servicesGrid.ItemsSource = filtered;
+        var running = allServices.Count(x => x.State.Equals("Running", StringComparison.OrdinalIgnoreCase));
+        var stopped = allServices.Count(x => x.State.Equals("Stopped", StringComparison.OrdinalIgnoreCase));
+        serviceSummary.Text = $"EXIBINDO {filtered.Count:N0} DE {allServices.Count:N0}   •   EM EXECUÇÃO {running:N0}   •   PARADOS {stopped:N0}";
+    }
+
+    private void ApplyProcessFilter()
+    {
+        var query = processSearch.Text.Trim();
+        var filtered = allProcesses.Where(item =>
+            query.Length == 0 ||
+            item.ProcessName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            item.Id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(item => item.WorkingSetBytes)
+            .ToList();
+        processesGrid.ItemsSource = filtered;
+        var memory = allProcesses.Sum(x => (double)x.WorkingSetBytes);
+        processSummary.Text = $"EXIBINDO {filtered.Count:N0} DE {allProcesses.Count:N0}   •   MEMÓRIA SOMADA DOS PROCESSOS LISTADOS: {FormatBytes((long)memory)}";
+    }
+
+    private static void ConfigureGrid(DataGrid grid)
+    {
+        grid.AutoGenerateColumns = false;
+        grid.IsReadOnly = true;
+        grid.CanUserAddRows = false;
+        grid.CanUserDeleteRows = false;
+        grid.CanUserReorderColumns = true;
+        grid.CanUserResizeColumns = true;
+        grid.CanUserSortColumns = true;
+        grid.SelectionMode = DataGridSelectionMode.Single;
+        grid.SelectionUnit = DataGridSelectionUnit.FullRow;
+        grid.GridLinesVisibility = DataGridGridLinesVisibility.Horizontal;
+        grid.HeadersVisibility = DataGridHeadersVisibility.Column;
+        grid.RowHeaderWidth = 0;
+        grid.Background = Surface;
+        grid.Foreground = ForegroundText;
+        grid.BorderBrush = Border;
+        grid.HorizontalGridLinesBrush = Border;
+        grid.VerticalGridLinesBrush = Border;
+        grid.ColumnHeaderHeight = 38;
+        grid.RowHeight = 32;
+        grid.FontSize = 12;
+    }
+
+    private static void AddColumn(DataGrid grid, string header, string path, double width)
+    {
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = header,
+            Binding = new System.Windows.Data.Binding(path),
+            Width = new DataGridLength(width),
+            IsReadOnly = true
+        });
+    }
+
+    private static TextBox CreateSearchBox(string placeholder)
+    {
+        return new TextBox
+        {
+            Text = "", ToolTip = placeholder, MinWidth = 220,
+            Padding = new Thickness(10, 8, 10, 8),
+            Background = Surface, Foreground = Brushes.White,
+            BorderBrush = Border, Margin = new Thickness(0, 0, 8, 0),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+    }
+
+    private static ComboBox CreateFilter(IEnumerable<string> options)
+    {
+        var combo = new ComboBox
+        {
+            Background = Surface, Foreground = Brushes.White,
+            BorderBrush = Border, Padding = new Thickness(7),
+            Margin = new Thickness(0, 0, 0, 0)
+        };
+        foreach (var option in options) combo.Items.Add(option);
+        return combo;
+    }
+
+    private static TextBlock CreateSummary() => new()
+    {
+        Foreground = Muted, FontSize = 10, FontWeight = FontWeights.SemiBold
+    };
+
+    private static SolidColorBrush Brush(string color) =>
+        new((Color)ColorConverter.ConvertFromString(color)!);
+
+    private static string FormatBytes(long bytes)
+    {
+        if (bytes < 0) return "—";
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1) { value /= 1024; unit++; }
+        return $"{value:N1} {units[unit]}";
+    }
+
+    private sealed record RemoteServiceRow(
+        string Name, string DisplayName, string State, string StartMode, int ProcessId, uint ExitCode)
+    {
+        public static RemoteServiceRow From(JsonElement value) => new(
+            GetString(value, "Name"), GetString(value, "DisplayName"),
+            GetString(value, "State"), GetString(value, "StartMode"),
+            GetInt(value, "ProcessId"), GetUInt(value, "ExitCode"));
+    }
+
+    private sealed record RemoteProcessRow(
+        string ProcessName, int Id, string CpuTime, string Memory,
+        int Handles, int ThreadCount, long WorkingSetBytes)
+    {
+        public static RemoteProcessRow From(JsonElement value)
+        {
+            var cpu = value.TryGetProperty("CPU", out var cpuValue) &&
+                      cpuValue.ValueKind == JsonValueKind.Number &&
+                      cpuValue.TryGetDouble(out var seconds)
+                ? TimeSpan.FromSeconds(Math.Max(0, seconds)).ToString(@"d\.hh\:mm\:ss")
+                : "—";
+            var memory = GetLong(value, "WorkingSet64");
+            return new RemoteProcessRow(
+                GetString(value, "ProcessName"), GetInt(value, "Id"), cpu,
+                FormatBytes(memory), GetInt(value, "Handles"),
+                GetInt(value, "ThreadCount"), memory);
+        }
+    }
+
+    private static string GetString(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var item) && item.ValueKind != JsonValueKind.Null
+            ? item.ToString() : "—";
+
+    private static int GetInt(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var item) && item.TryGetInt32(out var number) ? number : 0;
+
+    private static uint GetUInt(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var item) && item.TryGetUInt32(out var number) ? number : 0;
+
+    private static long GetLong(JsonElement value, string name) =>
+        value.TryGetProperty(name, out var item) && item.TryGetInt64(out var number) ? number : 0;
 }
