@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.IO;
+using System.Diagnostics;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private string currentPage = "dashboard";
     private HttpClient? modelManagerHttp;
     private PortableOllamaModelManager? modelManager;
+    private Process? ownedAgentProcess;
 
     public MainWindow()
     {
@@ -42,12 +44,15 @@ public partial class MainWindow : Window
             aiClient?.Dispose();
             modelManagerHttp?.Dispose();
             portableAiRuntime?.Dispose();
+            try { if (ownedAgentProcess is { HasExited: false }) ownedAgentProcess.Kill(entireProcessTree: true); } catch { }
+            ownedAgentProcess?.Dispose();
         };
     }
 
     private async Task InitializeAsync()
     {
-        AgentStatusText.Text = "Inventário local";
+        AgentStatusText.Text = "Inicializando agente local…";
+        await EnsureLocalAgentAsync();
         await RefreshAgentPipeStatusAsync();
         await RefreshInventoryAsync();
         var hardwareProfile = new WindowsAiHardwareScanner().Collect();
@@ -57,6 +62,66 @@ public partial class MainWindow : Window
         portableRuntimeReady = portableStart.IsReady;
         portableRuntimeMessage = portableStart.Message;
         await RefreshAiStatusAsync();
+    }
+
+    private async Task EnsureLocalAgentAsync()
+    {
+        try
+        {
+            var existing = await LocalAgentPipeClient.CheckStatusAsync();
+            if (existing.Success) return;
+        }
+        catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException) { }
+
+        var agentPath = Path.Combine(AppContext.BaseDirectory, "NEXUSAgent.exe");
+        if (!File.Exists(agentPath))
+        {
+            AgentStatusText.Text = "Agente local não encontrado na pasta da NEXUS.";
+            return;
+        }
+
+        try
+        {
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = agentPath,
+                Arguments = "--pipe-server",
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            ownedAgentProcess = Process.Start(startInfo);
+            if (ownedAgentProcess is null)
+            {
+                AgentStatusText.Text = "Não foi possível iniciar o agente local.";
+                return;
+            }
+
+            for (var attempt = 0; attempt < 8; attempt++)
+            {
+                await Task.Delay(250);
+                try
+                {
+                    var status = await LocalAgentPipeClient.CheckStatusAsync();
+                    if (status.Success)
+                    {
+                        AgentStatusText.Text = "Agente local iniciado e conectado.";
+                        return;
+                    }
+                }
+                catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException) { }
+                if (ownedAgentProcess.HasExited) break;
+            }
+
+            AgentStatusText.Text = ownedAgentProcess.HasExited
+                ? $"Agente encerrou durante a inicialização (código {ownedAgentProcess.ExitCode})."
+                : "Agente iniciado, mas o canal local ainda não respondeu.";
+        }
+        catch (Exception ex)
+        {
+            AgentStatusText.Text = $"Falha ao iniciar agente local: {ex.Message}";
+        }
     }
 
     private async Task RefreshAgentPipeStatusAsync()
@@ -86,6 +151,7 @@ public partial class MainWindow : Window
 
     private async void AgentConnection_Click(object sender, RoutedEventArgs e)
     {
+        await EnsureLocalAgentAsync();
         await RefreshAgentPipeStatusAsync();
     }
 
