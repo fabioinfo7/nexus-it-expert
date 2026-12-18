@@ -18,6 +18,9 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly ComboBox compareWith = new();
     private readonly StackPanel details = new();
     private readonly TextBlock feedback = new();
+    private readonly TextBox search = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(8), Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#25334B") };
+    private readonly ComboBox statusFilter = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(6), Background = B("#0D1728"), Foreground = Brushes.White };
+    private readonly TextBlock assetSummary = new() { Foreground = B("#C5D5E8"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
     private readonly Button check = new() { Content = "Verificar selecionado" };
     private readonly Button collect = new() { Content = "Coletar inventário" };
     private readonly Button exportHtml = new() { Content = "Exportar HTML" };
@@ -51,6 +54,20 @@ public sealed class RemoteComputerCenterWindow : Window
         var left = new Border { Background = B("#121A2B"), BorderBrush = B("#25334B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14), Margin = new Thickness(0, 0, 12, 0) };
         var leftPanel = new DockPanel(); var add = new Button { Content = "＋ Cadastrar computador", Padding = new Thickness(12, 9, 12, 9), Background = B("#168EB7"), Foreground = Brushes.White, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10) };
         add.Click += AddComputer; DockPanel.SetDock(add, Dock.Top); leftPanel.Children.Add(add);
+        var filters = new StackPanel();
+        search.ToolTip = "Pesquisar por nome de exibição ou endereço";
+        search.TextChanged += (_, _) => Reload(Target);
+        filters.Children.Add(search);
+        statusFilter.Items.Add("Todos os status");
+        statusFilter.Items.Add("Online • TCP 5986");
+        statusFilter.Items.Add("Indisponível");
+        statusFilter.Items.Add("Nunca verificado");
+        statusFilter.SelectedIndex = 0;
+        statusFilter.SelectionChanged += (_, _) => Reload(Target);
+        filters.Children.Add(statusFilter);
+        assetSummary.FontSize = 11;
+        filters.Children.Add(assetSummary);
+        DockPanel.SetDock(filters, Dock.Top); leftPanel.Children.Add(filters);
         var label = new TextBlock { Text = "ESTAÇÕES CADASTRADAS", Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 8) };
         DockPanel.SetDock(label, Dock.Top); leftPanel.Children.Add(label);
         computers.Background = B("#0D1728"); computers.Foreground = Brushes.White; computers.BorderBrush = B("#25334B"); computers.SelectionChanged += (_, _) => ShowDetails();
@@ -88,14 +105,26 @@ public sealed class RemoteComputerCenterWindow : Window
     private void Reload(string? target = null)
     {
         computers.Items.Clear();
-        foreach (var c in registry.GetAll())
+        var all = registry.GetAll();
+        var online = all.Count(c => statuses.Get(c.Target)?.TcpReachable == true);
+        var offline = all.Count(c => statuses.Get(c.Target) is { TcpReachable: false });
+        var never = all.Count(c => statuses.Get(c.Target) is null);
+        assetSummary.Text = $"ATIVOS  {all.Count}     ONLINE  {online}     INDISPONÍVEIS  {offline}     NÃO VERIFICADOS  {never}";
+        var query = search.Text.Trim();
+        var filter = statusFilter.SelectedItem?.ToString() ?? "Todos os status";
+        foreach (var c in all)
         {
+            var status = statuses.Get(c.Target);
+            if (!string.IsNullOrEmpty(query) && !c.Target.Contains(query, StringComparison.OrdinalIgnoreCase) && !c.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
+            if (filter == "Online • TCP 5986" && status?.TcpReachable != true) continue;
+            if (filter == "Indisponível" && (status is null || status.TcpReachable)) continue;
+            if (filter == "Nunca verificado" && status is not null) continue;
             var last = history.GetLatest(c.Target);
             computers.Items.Add(new ListBoxItem { Tag = c.Target, Padding = new Thickness(10), Content = $"{c.DisplayName}\n{c.Target}\n{StatusLabel(c.Target)}\n{(last is null ? "Sem inventário salvo" : $"Última coleta: {last.CollectedAt.ToLocalTime():dd/MM HH:mm}")}" });
         }
         if (target is not null) computers.SelectedItem = computers.Items.OfType<ListBoxItem>().FirstOrDefault(x => Equals(x.Tag, target));
         if (computers.SelectedIndex < 0 && computers.Items.Count > 0) computers.SelectedIndex = 0;
-        if (computers.Items.Count == 0) feedback.Text = "Nenhum computador cadastrado. Use Cadastrar computador para começar.";
+        if (computers.Items.Count == 0) feedback.Text = all.Count == 0 ? "Nenhum computador cadastrado. Use Cadastrar computador para começar." : "Nenhuma estação corresponde à pesquisa e ao filtro selecionado.";
     }
 
     private string StatusLabel(string target) => statuses.Get(target) is { } s ? $"{(s.TcpReachable ? "ONLINE" : "INDISPONÍVEL")} • {s.CheckedAt.ToLocalTime():dd/MM HH:mm}" : "Status ainda não verificado";
