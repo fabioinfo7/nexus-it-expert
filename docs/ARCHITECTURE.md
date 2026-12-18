@@ -13,6 +13,7 @@
 - **SupportProcedureCatalog:** triagem determinística por palavras-chave, com perguntas, verificações somente leitura, evidências e próximos passos; não executa comandos.
 - **SupportInvestigationPlanner:** transforma a triagem em plano tipado com pré-checagens declarativas; não afirma que uma checagem foi realizada.
 - **SupportEvidenceCollector:** coleta local e somente leitura de subconjuntos de inventário, por procedimento; exclui mensagens completas de eventos e identificadores pessoais do relatório.
+- **RepairPlanBuilder:** cria planos tipados com impacto, pré-checagens e validação; nesta versão é dry-run obrigatório e não executa alterações.
 
 ## Fluxo da assistência
 

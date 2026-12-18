@@ -46,3 +46,7 @@ Relatórios podem conter hostname, nome de usuário, caminhos, processos, servi�
 - Desafios e grants são mantidos somente em memória e desaparecem ao encerrar o processo.
 
 **Limite importante:** a API de aprovação ainda precisa ser chamada exclusivamente por uma interface local confiável que mostre claramente ação, alvo e impacto e colete confirmação humana. O código de confirmação retornado pelo desafio é para apresentação pela interface; não deve ser tratado como prova de identidade. A autenticação forte do ator, proteção contra adulteração do processo local, armazenamento durável da auditoria e interface de aprovação ainda não estão implementados. Nenhum reparo real é habilitado nesta entrega.
+
+
+## Planejamento de reparos 1.2
+O catálogo gera apenas planos não executáveis. Pré-checagens aparecem como `NotRun`; não são simuladas como concluídas. Nenhuma ação é executada e nenhum comando arbitrário é aceito. A execução permanece bloqueada até existir interface local confiável, autenticação do operador, autorização vinculada à operação, pré-checagens reais e validação posterior.

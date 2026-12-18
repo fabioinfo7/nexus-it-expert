@@ -29,3 +29,11 @@
 - Toda operação de escrita exige autorização específica, pré-checagens e auditoria.
 - Nunca registrar credenciais, tokens ou conteúdo sensível desnecessário.
 - Resultado só é considerado concluído após validação observável.
+
+
+## 1.2 — Repair Engine foundation
+- [x] Planos tipados para reinício de serviço, limpeza de cache DNS e verificação/reparo de arquivos do Windows.
+- [x] Impacto, pré-checagens e validações posteriores declarativas.
+- [x] Dry-run obrigatório; nenhum executor de alteração habilitado.
+- [ ] Interface local confiável e autenticação do operador.
+- [ ] Pré-checagens reais e execução por ferramentas dedicadas com autorização de uso único.

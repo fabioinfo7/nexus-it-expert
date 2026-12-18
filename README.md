@@ -78,3 +78,7 @@ dotnet build .\Nexus.sln -c Release
 ```
 
 Consulte [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) e [Roadmap](docs/ROADMAP.md).
+
+
+## Repair Engine 1.2
+A versão 1.2 adiciona planejamento tipado de reparos em modo dry-run. Consulte [docs/REPAIR_ENGINE.md](docs/REPAIR_ENGINE.md). Nenhuma alteração real no Windows é executada nesta etapa.
