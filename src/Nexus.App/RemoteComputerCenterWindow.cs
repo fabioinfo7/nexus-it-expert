@@ -1,0 +1,166 @@
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Nexus.App.Services;
+using Nexus.DesktopAgent.Services.Remote;
+
+namespace Nexus.App;
+
+public sealed class RemoteComputerCenterWindow : Window
+{
+    private readonly RemoteComputerRegistry registry = new();
+    private readonly RemoteInventoryHistoryStore history = new();
+    private readonly ListBox computers = new();
+    private readonly ListBox snapshots = new();
+    private readonly StackPanel details = new();
+    private readonly TextBlock feedback = new();
+    private readonly Button check = new() { Content = "Verificar selecionado" };
+    private readonly Button collect = new() { Content = "Coletar inventário" };
+
+    private static SolidColorBrush B(string c) => new((Color)ColorConverter.ConvertFromString(c)!);
+    private string? Target => (computers.SelectedItem as ListBoxItem)?.Tag as string;
+
+    public RemoteComputerCenterWindow()
+    {
+        Title = "NEXUS • Central de computadores"; Width = 1120; Height = 740; MinWidth = 900; MinHeight = 600;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = B("#0B1020");
+        Build(); Reload();
+    }
+
+    private void Build()
+    {
+        var root = new Grid { Margin = new Thickness(22) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+        heading.Children.Add(new TextBlock { Text = "CENTRAL DE COMPUTADORES", Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold });
+        heading.Children.Add(new TextBlock { Text = "Estações sob acompanhamento", FontSize = 25, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 4) });
+        heading.Children.Add(new TextBlock { Text = "Cadastro, conectividade, inventário e histórico por estação.", Foreground = B("#91A0B8") });
+        root.Children.Add(heading);
+
+        var body = new Grid(); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) }); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+        Grid.SetRow(body, 1); root.Children.Add(body);
+        var left = new Border { Background = B("#121A2B"), BorderBrush = B("#25334B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14), Margin = new Thickness(0, 0, 12, 0) };
+        var leftPanel = new DockPanel(); var add = new Button { Content = "＋ Cadastrar computador", Padding = new Thickness(12, 9, 12, 9), Background = B("#168EB7"), Foreground = Brushes.White, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10) };
+        add.Click += AddComputer; DockPanel.SetDock(add, Dock.Top); leftPanel.Children.Add(add);
+        var label = new TextBlock { Text = "ESTAÇÕES CADASTRADAS", Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 8) };
+        DockPanel.SetDock(label, Dock.Top); leftPanel.Children.Add(label);
+        computers.Background = B("#0D1728"); computers.Foreground = Brushes.White; computers.BorderBrush = B("#25334B"); computers.SelectionChanged += (_, _) => ShowDetails();
+        leftPanel.Children.Add(computers); left.Child = leftPanel; body.Children.Add(left);
+
+        var right = new Border { Background = B("#121A2B"), BorderBrush = B("#25334B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(18) };
+        var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; var panel = new StackPanel();
+        var actions = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        StyleAction(check); check.Click += async (_, _) => await CheckSelectedAsync();
+        var all = new Button { Content = "Verificar todos" }; StyleAction(all); all.Click += async (_, _) => await CheckAllAsync();
+        StyleAction(collect); collect.Click += async (_, _) => await CollectAsync();
+        var remove = new Button { Content = "Remover cadastro" }; StyleAction(remove); remove.Click += (_, _) => RemoveSelected();
+        actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(remove); panel.Children.Add(actions);
+        feedback.Text = "Selecione uma estação para ver detalhes."; feedback.Foreground = B("#91A0B8"); feedback.TextWrapping = TextWrapping.Wrap; feedback.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(feedback);
+        panel.Children.Add(Section("DETALHES DA ESTAÇÃO")); panel.Children.Add(details);
+        panel.Children.Add(Section("HISTÓRICO DE INVENTÁRIOS"));
+        snapshots.Background = B("#0D1728"); snapshots.Foreground = Brushes.White; snapshots.BorderBrush = B("#25334B"); snapshots.MaxHeight = 160;
+        snapshots.SelectionChanged += (_, _) => CompareSnapshot(); panel.Children.Add(snapshots);
+        scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
+        var foot = new TextBlock { Text = "ONLINE indica somente que a porta TCP 5986 respondeu. Não comprova autenticação, autorização ou disponibilidade do inventário.", Foreground = B("#8192AA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
+        Grid.SetRow(foot, 2); root.Children.Add(foot); Content = root;
+    }
+
+    private void StyleAction(Button b) { b.Margin = new Thickness(0, 0, 8, 8); b.Padding = new Thickness(11, 8, 11, 8); b.Background = B("#1B2940"); b.Foreground = Brushes.White; b.BorderBrush = B("#2B405D"); }
+    private static TextBlock Section(string text) => new() { Text = text, Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) };
+
+    private void Reload(string? target = null)
+    {
+        computers.Items.Clear();
+        foreach (var c in registry.GetAll())
+        {
+            var last = history.GetLatest(c.Target);
+            computers.Items.Add(new ListBoxItem { Tag = c.Target, Padding = new Thickness(10), Content = $"{c.DisplayName}\n{c.Target}\n{(last is null ? "Sem inventário salvo" : $"Última coleta: {last.CollectedAt.ToLocalTime():dd/MM HH:mm}")}" });
+        }
+        if (target is not null) computers.SelectedItem = computers.Items.OfType<ListBoxItem>().FirstOrDefault(x => Equals(x.Tag, target));
+        if (computers.SelectedIndex < 0 && computers.Items.Count > 0) computers.SelectedIndex = 0;
+        if (computers.Items.Count == 0) feedback.Text = "Nenhum computador cadastrado. Use Cadastrar computador para começar.";
+    }
+
+    private void AddComputer(object sender, RoutedEventArgs e)
+    {
+        var w = new Window { Title = "Cadastrar estação", Owner = this, Width = 420, Height = 205, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#121A2B") };
+        var p = new StackPanel { Margin = new Thickness(20) }; p.Children.Add(new TextBlock { Text = "Nome DNS ou NetBIOS", Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
+        var input = new TextBox { Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#2B405D"), Padding = new Thickness(10) }; p.Children.Add(input);
+        var save = new Button { Content = "Cadastrar", Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12, 8, 12, 8), Background = B("#168EB7"), Foreground = Brushes.White };
+        save.Click += (_, _) => { try { registry.Register(input.Text); w.DialogResult = true; w.Close(); } catch (Exception ex) { MessageBox.Show(w, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
+        p.Children.Add(save); w.Content = p; if (w.ShowDialog() == true) Reload(input.Text.Trim().TrimEnd('.'));
+    }
+
+    private async Task CheckSelectedAsync()
+    {
+        if (Target is not string t) return; check.IsEnabled = false; feedback.Text = $"Verificando {t}…";
+        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#4DD3A4" : "#F5B85A"); }
+        catch (Exception ex) { feedback.Text = ex.Message; feedback.Foreground = B("#F5B85A"); } finally { check.IsEnabled = true; }
+    }
+
+    private async Task CheckAllAsync()
+    {
+        var items = registry.GetAll(); check.IsEnabled = false; var up = 0; var down = 0;
+        foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { if ((await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4))).TcpReachable) up++; else down++; } catch { down++; } }
+        feedback.Text = $"Verificação concluída • {up} com TCP 5986 acessível • {down} indisponível(is)."; check.IsEnabled = true;
+    }
+
+    private async Task CollectAsync()
+    {
+        if (Target is not string t) return; collect.IsEnabled = false; feedback.Text = $"Coletando inventário somente leitura de {t}…";
+        try { var result = await RemoteInventoryClient.CollectAsync(t); var path = history.Save(result); feedback.Text = $"Inventário salvo localmente: {System.IO.Path.GetFileName(path)}"; feedback.Foreground = B("#4DD3A4"); Reload(t); ShowDetails(); }
+        catch (Exception ex) { feedback.Text = $"Falha no inventário: {ex.Message}"; feedback.Foreground = B("#F5B85A"); } finally { collect.IsEnabled = true; }
+    }
+
+    private void RemoveSelected()
+    {
+        if (Target is not string t) return;
+        if (MessageBox.Show(this, $"Remover {t} da lista? O histórico será preservado.", "NEXUS", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        registry.Remove(t); Reload();
+    }
+
+    private void ShowDetails()
+    {
+        details.Children.Clear(); snapshots.Items.Clear(); if (Target is not string t) return;
+        AddDetail("Computador", t); var latest = history.GetLatest(t);
+        if (latest is null) { AddDetail("Inventário", "Nenhuma coleta salva."); return; }
+        var d = latest.Inventory;
+        AddDetail("Última coleta", latest.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"));
+        AddDetail("Sistema operacional", Read(d, "OperatingSystem", "Caption"));
+        AddDetail("Versão / build", Read(d, "OperatingSystem", "Version") + " / " + Read(d, "OperatingSystem", "BuildNumber"));
+        AddDetail("Fabricante / modelo", Read(d, "Manufacturer") + " / " + Read(d, "Model"));
+        AddDetail("Domínio", Read(d, "Domain")); AddDetail("RAM (bytes)", Read(d, "TotalPhysicalMemoryBytes"));
+        AddDetail("Processadores / discos", $"{Count(d, "Processors")} / {Count(d, "LogicalDisks")}");
+        AddDetail("Serviços / programas", $"{Count(d, "Services")} / {Count(d, "InstalledPrograms")}");
+        foreach (var snap in history.GetHistory(t)) snapshots.Items.Add(new ListBoxItem { Tag = snap, Content = snap.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"), Padding = new Thickness(8) });
+    }
+
+    private void CompareSnapshot()
+    {
+        if (snapshots.SelectedItem is not ListBoxItem { Tag: RemoteInventoryResult selected } || Target is not string t) return;
+        var older = history.GetHistory(t).Where(x => x.CollectedAt < selected.CollectedAt).OrderByDescending(x => x.CollectedAt).FirstOrDefault();
+        if (older is null) { feedback.Text = "Não há coleta anterior a esta seleção."; return; }
+        feedback.Text = RemoteInventoryHistoryStore.BuildComparison(older, selected); feedback.Foreground = B("#C5D5E8");
+    }
+
+    private void AddDetail(string label, string value)
+    {
+        var row = new Grid { Margin = new Thickness(0, 4, 0, 4) }; row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new TextBlock { Text = label, Foreground = B("#91A0B8"), FontSize = 12 });
+        var valueText = new TextBlock { Text = value, Foreground = Brushes.White, FontSize = 12, TextWrapping = TextWrapping.Wrap }; Grid.SetColumn(valueText, 1); row.Children.Add(valueText); details.Children.Add(row);
+    }
+
+    private static string Read(JsonElement root, params string[] path)
+    {
+        var node = root; foreach (var part in path) if (node.ValueKind != JsonValueKind.Object || !node.TryGetProperty(part, out node)) return "—"; return node.ToString();
+    }
+    private static int Count(JsonElement root, string name) => root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array ? v.GetArrayLength() : 0;
+}
+
+public partial class MainWindow
+{
+    private void ComputerCenter_Click(object sender, RoutedEventArgs e) => new RemoteComputerCenterWindow { Owner = this }.ShowDialog();
+}
