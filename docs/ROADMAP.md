@@ -5,24 +5,25 @@
 - [x] Agente CLI Windows em modo somente leitura.
 - [x] Inventário básico e relatório JSON.
 - [x] Verificação inicial de espaço livre em discos.
-- [ ] Compilar e executar em Windows 11 real.
+- [ ] Executar no Windows 11 do usuário e revisar o relatório.
 
 ## 0.2 — Diagnóstico aprofundado (em construção)
 - [x] Inventário de definições de serviços do Windows (registro, somente leitura).
+- [x] Estado real de serviços via Service Control Manager.
 - [x] Scanner de entradas Run/RunOnce do usuário atual e de todos os usuários.
-- [x] Inclusão de serviços e inicialização no relatório JSON.
-- [x] Pipeline de build no GitHub Actions.
-- [ ] Coleta controlada de eventos do Windows.
-- [ ] Estado real de execução dos serviços via Service Control Manager.
+- [x] Coleta limitada de avisos/erros dos logs System e Application.
+- [x] Inclusão dos resultados no relatório JSON.
+- [x] Build e testes automatizados no GitHub Actions (Windows).
 - [ ] Scanner de atualizações instaladas e drivers.
-- [ ] Testes automatizados e validação em Windows 11 real.
+- [ ] Diagnóstico de inicialização e tarefas agendadas.
 - [ ] Relatórios com severidade, evidências e nível de confiança.
+- [ ] Validação funcional no Windows 11 real.
 
 ## 0.3 — Windows Support & Repair
 - [ ] Catálogo de procedimentos de reparo versionados.
-- [ ] SFC e DISM com pré-checagens, consentimento e validação posterior.
+- [ ] SFC e DISM com pré-checagens, consentimento, timeout e validação posterior.
 - [ ] Reparos de rede e serviços com aprovação individual.
-- [ ] Auditoria e possibilidade de cancelamento.
+- [ ] Auditoria, cancelamento e relatório antes/depois.
 
 ## 0.4 — Interface e Adaptive Task Engine
 - [ ] Interface de chat.
