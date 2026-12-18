@@ -1,18 +1,18 @@
 [CmdletBinding()]
 param(
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot "..\artifacts\NEXUS-Portable"),
+    [string]$OutputDirectory = "artifacts\NEXUS-Portable",
     [ValidateSet("win-x64", "win-arm64")]
     [string]$RuntimeIdentifier = "win-x64"
 )
 
 $ErrorActionPreference = "Stop"
 
-if (-not $IsWindows) {
+if ($env:OS -ne "Windows_NT") {
     throw "A publicação do NEXUS WPF deve ser executada no Windows."
 }
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
-$outputPath = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))
+$outputPath = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) { [System.IO.Path]::GetFullPath($OutputDirectory) } else { [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory)) }
 $appProject = Join-Path $repositoryRoot "src\Nexus.App\Nexus.App.csproj"
 $agentProject = Join-Path $repositoryRoot "src\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj"
 
