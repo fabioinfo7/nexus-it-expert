@@ -18,7 +18,7 @@ public sealed record ComputerInfo(
     int LogicalProcessors,
     long UptimeSeconds,
     string? CpuName,
-    long? TotalPhysicalMemoryBytes);
+    ulong? TotalPhysicalMemoryBytes);
 
 public sealed record OperatingSystemInfo(
     string Caption,
