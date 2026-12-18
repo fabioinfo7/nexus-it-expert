@@ -57,6 +57,40 @@ public sealed class PortableOllamaModelManagerTests
         await Assert.ThrowsAsync<InvalidDataException>(() => manager.PullModelAsync("llama3.2:3b"));
     }
 
+    [Fact]
+    public async Task PullModelWithRetryAsync_RetriesAfterConnectionDropAndCompletes()
+    {
+        var handler = new RetryHandler();
+        using var http = new HttpClient(handler) { BaseAddress = new Uri("http://127.0.0.1:11434/") };
+        var manager = new PortableOllamaModelManager(http);
+        var updates = new List<OllamaPullProgress>();
+
+        await manager.PullModelWithRetryAsync(
+            "llama3.2:3b",
+            new InlineProgress<OllamaPullProgress>(updates.Add),
+            initialRetryDelay: TimeSpan.Zero);
+
+        Assert.Equal(2, handler.Attempts);
+        Assert.Contains(updates, x => x.Status.Contains("Tentando retomar", StringComparison.Ordinal));
+        Assert.Contains(updates, x => x.Status == "success");
+    }
+
+    private sealed class RetryHandler : HttpMessageHandler
+    {
+        public int Attempts { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Attempts++;
+            if (Attempts == 1)
+                throw new HttpRequestException("Conexão interrompida durante o download.");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"status\":\"success\"}\n", Encoding.UTF8, "application/x-ndjson")
+            });
+        }
+    }
+
     private sealed class StubHandler(string body) : HttpMessageHandler
     {
         public HttpMethod? Method { get; private set; }

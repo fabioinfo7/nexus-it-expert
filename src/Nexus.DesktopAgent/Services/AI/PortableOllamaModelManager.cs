@@ -90,6 +90,48 @@ public sealed class PortableOllamaModelManager
             throw new InvalidDataException("A conexão terminou antes de o Ollama confirmar a conclusão do download.");
     }
 
+    /// <summary>
+    /// Retries interrupted pulls indefinitely until completion or explicit cancellation.
+    /// Reissuing the same Ollama pull lets Ollama reuse layers already present in its model store.
+    /// </summary>
+    public async Task PullModelWithRetryAsync(
+        string modelName,
+        IProgress<OllamaPullProgress>? progress = null,
+        CancellationToken cancellationToken = default,
+        TimeSpan? initialRetryDelay = null)
+    {
+        var delay = initialRetryDelay ?? TimeSpan.FromSeconds(2);
+        var maximumDelay = TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                await PullModelAsync(modelName, progress, cancellationToken);
+                return;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode is not null &&
+                (int)ex.StatusCode >= 400 && (int)ex.StatusCode < 500 &&
+                ex.StatusCode is not System.Net.HttpStatusCode.RequestTimeout and not System.Net.HttpStatusCode.TooManyRequests)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or TaskCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress?.Report(new OllamaPullProgress(
+                    $"Conexão interrompida ({ex.GetType().Name}). Tentando retomar em {delay.TotalSeconds:F0}s…",
+                    null, null, null));
+                await Task.Delay(delay, cancellationToken);
+                delay = TimeSpan.FromMilliseconds(Math.Min(delay.TotalMilliseconds * 2, maximumDelay.TotalMilliseconds));
+            }
+        }
+    }
+
     private static long? ReadInt64(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.TryGetInt64(out var number)
             ? number

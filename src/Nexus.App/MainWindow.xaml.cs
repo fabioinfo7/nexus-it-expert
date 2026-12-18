@@ -33,6 +33,12 @@ public partial class MainWindow : Window
     private HttpClient? modelManagerHttp;
     private PortableOllamaModelManager? modelManager;
     private Process? ownedAgentProcess;
+    private Task? activeModelPullTask;
+    private string activeModelPullName = string.Empty;
+    private double activeModelPullPercent;
+    private string activeModelPullStatus = "Nenhum download em andamento.";
+    private bool activeModelPullRunning;
+    private readonly object modelPullStateLock = new();
 
     public MainWindow()
     {
@@ -353,9 +359,11 @@ public partial class MainWindow : Window
         var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
         AddInfo("Recomendações de modelos", string.Join("\\n", recommendations.Select(x => $"{x.Model} — {x.Profile}: {x.Reason}")));
         AddInfo("Perfil automático de desempenho", $"Modo: {inferenceProfile.PerformanceMode}\\nContexto: {inferenceProfile.ContextTokens:N0} tokens\\nThreads CPU: {inferenceProfile.CpuThreads}\\nGPU: {inferenceProfile.GpuStrategy}\\n{inferenceProfile.Rationale}");
-        modelManagerHttp?.Dispose();
-        modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(30) };
-        modelManager = new PortableOllamaModelManager(modelManagerHttp);
+        if (modelManager is null)
+        {
+            modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = Timeout.InfiniteTimeSpan };
+            modelManager = new PortableOllamaModelManager(modelManagerHttp);
+        }
 
         var catalog = new StackPanel { Margin = new Thickness(0, 10, 0, 12) };
         catalog.Children.Add(new TextBlock { Text = "MODELOS SUGERIDOS PARA COMEÇAR", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
@@ -430,26 +438,64 @@ public partial class MainWindow : Window
             }
             if (MessageBox.Show(this, $"Baixar o modelo '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "NEXUS — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
-            pullButton.IsEnabled = false;
-            progressBar.Value = 0;
-            feedback.Text = "Conectando ao runtime portátil…";
-            try
+            if (activeModelPullRunning)
             {
-                var progress = new Progress<OllamaPullProgress>(p =>
-                {
-                    if (p.Percent is double percent) progressBar.Value = percent;
-                    feedback.Text = p.Percent is double value ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB" : p.Status;
-                });
-                await modelManager!.PullModelAsync(name, progress);
-                progressBar.Value = 100;
-                feedback.Text = $"Download concluído: {name}. Arquivos armazenados em {modelPath}";
-                await ReloadModelsAsync();
+                feedback.Text = $"Já existe um download em andamento: {activeModelPullName}. Ele continuará em segundo plano.";
+                return;
             }
-            catch (Exception ex) { feedback.Text = $"Falha no download: {ex.Message}"; }
-            finally { pullButton.IsEnabled = true; }
+            activeModelPullName = name;
+            activeModelPullPercent = 0;
+            activeModelPullStatus = "Conectando ao runtime portátil…";
+            activeModelPullRunning = true;
+            progressBar.Value = 0;
+            feedback.Text = activeModelPullStatus;
+            pullButton.IsEnabled = false;
+            pullButton.Content = "Download em andamento…";
+            var progress = new Progress<OllamaPullProgress>(p =>
+            {
+                if (p.Percent is double percent) activeModelPullPercent = percent;
+                activeModelPullStatus = p.Percent is double value
+                    ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB"
+                    : p.Status;
+                progressBar.Value = activeModelPullPercent;
+                feedback.Text = activeModelPullStatus;
+            });
+            activeModelPullTask = RunModelPullInBackgroundAsync(name, modelPath, progress, feedback, progressBar, pullButton, ReloadModelsAsync);
         };
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
         await ReloadModelsAsync();
+    }
+
+    private async Task RunModelPullInBackgroundAsync(
+        string modelName,
+        string modelPath,
+        IProgress<OllamaPullProgress> progress,
+        TextBlock feedback,
+        ProgressBar progressBar,
+        Button pullButton,
+        Func<Task> reloadModelsAsync)
+    {
+        try
+        {
+            await modelManager!.PullModelWithRetryAsync(modelName, progress);
+            activeModelPullPercent = 100;
+            activeModelPullStatus = $"Download concluído: {modelName}. Arquivos armazenados em {modelPath}";
+            progressBar.Value = 100;
+            feedback.Text = activeModelPullStatus;
+            await reloadModelsAsync();
+        }
+        catch (Exception ex)
+        {
+            activeModelPullStatus = $"Download interrompido: {ex.Message}. Ao iniciar novamente, solicite o mesmo modelo para reaproveitar as camadas já baixadas.";
+            feedback.Text = activeModelPullStatus;
+        }
+        finally
+        {
+            activeModelPullRunning = false;
+            activeModelPullTask = null;
+            pullButton.IsEnabled = true;
+            pullButton.Content = "Baixar modelo para o SSD";
+        }
     }
 
     private void ShowRemoteIT()
