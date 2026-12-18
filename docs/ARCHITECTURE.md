@@ -1,0 +1,43 @@
+# Arquitetura da NEXUS IT EXPERT
+
+## Fluxo alvo
+
+1. Interface recebe pedido por texto (voz é uma etapa futura).
+2. AI Core interpreta o pedido e propõe um plano estruturado.
+3. Adaptive Task Engine divide o trabalho em etapas.
+4. Tool Manager seleciona operações tipadas e permitidas.
+5. Security Manager classifica risco e solicita autorização.
+6. Desktop Agent executa operações locais ou remotas.
+7. Verificadores conferem pré-condições e pós-condições.
+8. Report Engine apresenta evidências, falhas e resultado.
+
+A IA não recebe acesso irrestrito ao terminal. Ela solicita operações por contratos tipados; o agente valida parâmetros e permissões.
+
+## Módulos planejados
+
+- Desktop Agent: execução local no Windows.
+- System Scanner: inventário de hardware, sistema, armazenamento, rede e processos.
+- Log Analyzer: eventos e logs de sistema/aplicativos.
+- Diagnostic Core: correlação de evidências e hipóteses.
+- Windows Support & Repair: procedimentos de reparo conhecidos e verificáveis.
+- Adaptive Task Engine: planejamento e orquestração de tarefas.
+- Tool Manager: catálogo de ferramentas e schemas.
+- Security Manager: autorização, auditoria, limites e cancelamento.
+- Remote IT Manager: inventário e administração remota autenticada.
+- Backup & Recovery: backup versionado, manifesto, hashes e restauração com tratamento de conflitos.
+- Knowledge Base: procedimentos documentados e fontes confiáveis.
+- Report Engine: relatórios locais e rastreáveis.
+
+## Primeira fatia funcional
+
+A versão 0.1 implementa apenas inventário local e verificações diagnósticas não invasivas. A interface conversacional, IA, reparos, operações administrativas, acesso remoto e backup serão integrados por etapas, sem simular funcionalidades inexistentes.
+
+## Princípios
+
+- Evidência antes de diagnóstico.
+- Hipóteses identificadas como hipóteses.
+- Nenhuma alteração destrutiva silenciosa.
+- Autorização por operação, não uma autorização genérica permanente.
+- Verificação depois de cada ação.
+- Segredos nunca enviados ao modelo ou gravados em relatórios.
+- Falhas e limitações relatadas explicitamente.
