@@ -107,8 +107,8 @@ public sealed class RemoteComputerCenterWindow : Window
     private async Task CheckAllAsync()
     {
         var items = registry.GetAll(); check.IsEnabled = false; var up = 0; var down = 0;
-        foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { var probe = await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4)); statuses.Save(c.Target, probe.TcpReachable, probe.Message); if (probe.TcpReachable) up++; else down++; } catch { down++; } }
-        feedback.Text = $"Verificação concluída • {up} com TCP 5986 acessível • {down} indisponível(is)."; check.IsEnabled = true;
+        foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { var probe = await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4)); statuses.Save(c.Target, probe.TcpReachable, probe.Message); if (probe.TcpReachable) up++; else down++; } catch (Exception ex) { statuses.Save(c.Target, false, ex.Message); down++; } }
+        Reload(Target); feedback.Text = $"Verificação concluída • {up} com TCP 5986 acessível • {down} indisponível(is)."; check.IsEnabled = true;
     }
 
     private async Task CollectAsync()
