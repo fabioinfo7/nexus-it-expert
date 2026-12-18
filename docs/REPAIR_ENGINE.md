@@ -1,26 +1,23 @@
-# Repair Engine — versão 1.2
+# Repair Engine
 
-## Escopo desta entrega
+## 1.2 — Planejamento seguro
 
-A versão 1.2 introduz planos tipados para três procedimentos locais: reiniciar um serviço Windows específico, limpar o cache DNS e verificar/reparar arquivos protegidos do Windows. O construtor descreve impacto, pré-checagens e validações posteriores.
+O catálogo cria planos tipados para reinício de serviço, limpeza de cache DNS e verificação/reparo de arquivos do Windows. Todos são declarados como `DryRunOnly`, não executáveis e sujeitos a aprovação explícita. As pré-checagens declarativas desta etapa não afirmam que foram executadas.
 
-**Nenhum procedimento é executado nesta versão.** Todo plano recebe `ExecutionMode=DryRunOnly`, `IsExecutable=false`, risco `RequiresApproval` e pré-checagens com status `NotRun`. A geração do plano não prova que o computador foi inspecionado nem que as condições estão atendidas.
+## 1.3 — Pré-checagens reais (somente leitura)
 
-## Segurança
+O `RepairPreflightRunner` executa verificações locais e registra status, horário e evidência:
 
-- IDs de operação fixos; não existe executor genérico de comandos.
-- Argumentos validados por operação; parâmetros extras são rejeitados.
-- Nome de serviço aceita somente letras ASCII, números, ponto, hífen e sublinhado.
-- O plano informa alvo, impacto, pré-checagens e critérios de validação.
-- A propriedade `RequiresApproval` classifica o risco; não significa que a autorização foi concedida.
-- A API de aprovação ainda não está integrada a uma interface local confiável.
+- **restart_service:** consulta a existência e o estado do serviço, tenta enumerar dependências e verifica se o processo atual está elevado. Elevação não garante autorização para controlar o serviço.
+- **flush_dns_cache:** identifica adaptadores ativos e servidores DNS configurados. Não envia consultas DNS e não limpa o cache.
+- **repair_system_files:** consulta espaço livre na unidade do Windows e observa processos conhecidos de manutenção. A referência de 10 GB é um alerta conservador, não um requisito universal do DISM/SFC.
 
-## Requisitos antes da execução real
+Status possíveis: `Passed`, `Failed` e `Unknown`. Uma falha de consulta não é convertida em aprovação. Os resultados são amostras do momento da coleta e devem ser repetidos imediatamente antes de qualquer futura operação.
 
-1. Interface local confiável que autentique o operador e mostre ação, alvo e impacto.
-2. Pré-checagens reais, com evidências e tratamento de resultados desconhecidos.
-3. Grant de uso único ligado à sessão autenticada.
-4. Executor dedicado por operação, sem shell arbitrário.
-5. Auditoria persistente protegida, cancelamento e timeout.
-6. Validação posterior independente e resultado inconclusivo quando não houver evidência suficiente.
-7. Estratégia de recuperação/reversão quando tecnicamente possível.
+## Limites de segurança
+
+- Esta entrega **não executa reparos**, não reinicia serviços, não limpa cache, não inicia SFC/DISM e não altera configurações.
+- `IsExecutable` permanece `false`.
+- As verificações não substituem uma checagem final de permissões, backup, consentimento e impacto.
+- O gate de aprovação ainda não está conectado a uma interface local autenticada.
+- A coleta não é uma garantia de que a operação posterior terá sucesso.

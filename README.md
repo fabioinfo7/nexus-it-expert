@@ -4,8 +4,8 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 
 ## Estado atual
 
-**Versão:** 1.1.0-dev  
-**Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de IA e orquestrador integrado a ferramentas tipadas de leitura.
+**Versão:** 1.3.0-dev  
+**Entrega:** inventário Windows, diagnóstico baseado em evidências, adaptador Ollama local, planejador de IA, orquestrador de ferramentas tipadas e pré-checagens reais somente leitura para reparos.
 
 ### Recursos implementados
 
@@ -15,70 +15,55 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 - Cliente Ollama local: disponibilidade, modelos e chat por API HTTP local.
 - Planejador de tarefas por IA com JSON validado e allowlist.
 - Orquestrador que conecta planos a ferramentas explicitamente registradas.
-- Execução automática restrita a ferramentas locais somente leitura e sem argumentos gerados pelo modelo.
-- Gate de autorização explícita para ferramentas RequiresApproval: escopo vinculado à ferramenta, alvo, hash dos argumentos, sessão e ator.
-- Consentimento de uso único, com desafio de confirmação, até três tentativas, expiração curta e bloqueio por padrão.
-- Auditoria de metadados da autorização sem armazenar argumentos, códigos de confirmação ou tokens.
-- Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
+- Execução automática restrita a ferramentas locais somente leitura.
+- Gate de autorização explícita com escopo vinculado, uso único e expiração curta; ainda sem UI local confiável.
+- Catálogo de procedimentos de suporte e coleta direcionada de evidências.
+- Pré-checagens reais para reinício de serviço, cache DNS e integridade de arquivos do Windows; somente leitura.
 - Testes automatizados no GitHub Actions (Windows).
 
-## Investigação estruturada e evidências direcionadas
+## Pré-checagens de reparo 1.3
 
-Gere um plano antes de coletar evidências:
+Comandos:
+- `NEXUSAgent.exe --repair-preflight restart_service Spooler`
+- `NEXUSAgent.exe --repair-preflight flush_dns_cache`
+- `NEXUSAgent.exe --repair-preflight repair_system_files`
 
-```powershell
-NEXUSAgent.exe --support-plan "Meu Outlook não abre"
-NEXUSAgent.exe --support-evidence "outlook-wont-start"
-```
+Os resultados indicam `Passed`, `Failed` ou `Unknown`, com horário e evidências. A checagem de serviço consulta estado, dependências e elevação do processo; DNS identifica adaptadores ativos e servidores configurados; integridade do Windows verifica espaço livre e processos conhecidos de manutenção.
 
-O plano lista pré-checagens ainda não realizadas, perguntas e evidências previstas. A coleta é local e somente leitura, seleciona campos relevantes para o procedimento e omite mensagens integrais de eventos, nome de usuário e nome do computador. Não envia dados nem grava relatório automaticamente. Revise qualquer saída antes de compartilhar.
+**Importante:** esta entrega não reinicia serviços, não limpa cache DNS e não executa SFC/DISM. Pré-checagem não é autorização e não garante sucesso futuro.
 
-## Catálogo de suporte Windows
+## Investigação de suporte
 
-A consulta local de procedimentos não depende de Ollama:
+- `NEXUSAgent.exe --support-guide "Meu Outlook não abre"`
+- `NEXUSAgent.exe --support-plan "Meu Outlook não abre"`
+- `NEXUSAgent.exe --support-evidence "outlook-wont-start"`
 
-```powershell
-NEXUSAgent.exe --support-guide "Meu Outlook não abre"
-NEXUSAgent.exe --support-guide "Estou sem internet no Wi-Fi"
-```
-
-O catálogo organiza perguntas de esclarecimento, verificações somente leitura, evidências a coletar e próximos passos possíveis. A correspondência por palavras-chave é apenas uma triagem inicial, não um diagnóstico confirmado. Nenhum comando é executado e nenhuma configuração é alterada.
+A coleta é local e somente leitura. Revise os dados antes de compartilhar.
 
 ## Assistência por IA
 
-Com o Ollama em execução e um modelo instalado:
+Com Ollama em execução e um modelo instalado:
+- `NEXUSAgent.exe --ai-status`
+- `NEXUSAgent.exe --ai-models`
+- `NEXUSAgent.exe --ai-assist "Meu Outlook não abre. Investigue o computador."`
 
-```powershell
-NEXUSAgent.exe --ai-status
-NEXUSAgent.exe --ai-models
-NEXUSAgent.exe --ai-assist "Meu Outlook não abre. Investigue o computador."
-```
-
-O comando de assistência envia somente o pedido digitado ao modelo local. O modelo retorna um plano estruturado; o orquestrador valida as ferramentas e executa apenas as ferramentas read-only cadastradas. Os resultados são exibidos em JSON no terminal.
+O modelo retorna um plano estruturado; o agente valida as ferramentas e executa apenas as ferramentas read-only cadastradas. Inventário e logs não são enviados automaticamente a serviços online.
 
 ## Limites e segurança atuais
 
-- A assistência por IA ainda é uma interface CLI; a interface gráfica/chat integrado não foi implementada.
-- A ferramenta de evento exige campos estruturados fornecidos pelo usuário; a integração atual não inventa nem preenche esses dados.
-- Não há execução de PowerShell arbitrário, scripts gerados pela IA ou comandos genéricos.
-- Ferramentas RequiresApproval e Restricted são bloqueadas no próprio Tool Registry até existir um fluxo explícito de autorização.
-- O gate é infraestrutura em memória para integração com uma futura interface confiável; ainda não há interface de aprovação nem reparos reais. Reiniciar o processo elimina desafios e autorizações pendentes.
+- Interface gráfica/chat integrado ainda não implementados; a assistência atual é CLI.
+- Nenhum comando arbitrário produzido pelo modelo é executado.
+- Ferramentas que alteram o Windows permanecem bloqueadas; não há executor de reparos reais.
+- O gate de aprovação é infraestrutura em memória e ainda não está ligado a UI local autenticada.
 - Ainda não há instalação/remoção de programas, memória persistente, backup ou acesso remoto.
-- Ollama e modelos são instalados separadamente pelo usuário.
-- Inventário e logs não são enviados automaticamente para serviços online.
+- Ollama e modelos são instalados separadamente.
+- UAC, políticas corporativas, permissões e proteções do Windows podem limitar futuras operações.
 
 ## Desenvolvimento
 
-Abra `Nexus.sln` no Visual Studio 2022+ com .NET 10 SDK, ou use:
+Abra `Nexus.sln` no Visual Studio com .NET 10 SDK, ou execute:
+- `dotnet restore .\Nexus.sln`
+- `dotnet test .\Nexus.sln`
+- `dotnet build .\Nexus.sln -c Release`
 
-```powershell
-dotnet restore .\Nexus.sln
-dotnet test .\Nexus.sln
-dotnet build .\Nexus.sln -c Release
-```
-
-Consulte [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) e [Roadmap](docs/ROADMAP.md).
-
-
-## Repair Engine 1.2
-A versão 1.2 adiciona planejamento tipado de reparos em modo dry-run. Consulte [docs/REPAIR_ENGINE.md](docs/REPAIR_ENGINE.md). Nenhuma alteração real no Windows é executada nesta etapa.
+Consulte [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md), [Roadmap](docs/ROADMAP.md) e [Repair Engine](docs/REPAIR_ENGINE.md).
