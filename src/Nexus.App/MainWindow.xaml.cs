@@ -1277,6 +1277,7 @@ public partial class MainWindow : Window
         if (prompt.Length == 0) return;
         ChatInput.Clear();
         AddChatMessage(prompt, true);
+
         if (aiClient is null || string.IsNullOrWhiteSpace(selectedModel))
             await RefreshAiStatusAsync();
 
@@ -1285,14 +1286,123 @@ public partial class MainWindow : Window
             AddChatMessage(ChatModelStatusText.Text, false);
             return;
         }
+
         try
         {
+            if (IsLocalHealthCheckRequest(prompt))
+            {
+                AddChatMessage("Vou atualizar a leitura do computador agora. Vou usar os dados coletados para responder, sem fazer alterações no Windows.", false);
+                await RefreshInventoryAsync();
+            }
+
             conversation.Add(new AiChatMessage("user", prompt));
-            var response = await aiClient.ChatAsync(conversation.TakeLast(20).ToArray());
+            var messages = new List<AiChatMessage>
+            {
+                new("system", BuildNexusChatSystemContext())
+            };
+            messages.AddRange(conversation.TakeLast(20));
+            var response = await aiClient.ChatAsync(messages);
             conversation.Add(new AiChatMessage("assistant", response.Content));
             AddChatMessage(response.Content, false);
         }
         catch (Exception ex) { AddChatMessage($"Não foi possível obter resposta do modelo local: {ex.Message}", false); }
+    }
+
+    private static bool IsLocalHealthCheckRequest(string prompt)
+    {
+        string[] triggers =
+        [
+            "saúde do computador", "saude do computador", "saúde do pc", "saude do pc",
+            "verificar meu computador", "verifique meu computador", "verificar o computador",
+            "diagnóstico do computador", "diagnostico do computador", "diagnóstico do pc",
+            "diagnostico do pc", "analisar meu computador", "analise meu computador",
+            "analisar meu pc", "analise meu pc", "como está meu computador", "como esta meu computador",
+            "como está meu pc", "como esta meu pc", "desempenho do computador", "desempenho do pc",
+            "estado do computador", "estado do pc", "problemas no meu computador"
+        ];
+        return triggers.Any(x => prompt.Contains(x, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private string BuildNexusChatSystemContext()
+    {
+        var guidance = """
+            Você é a NEXUS IT EXPERT, assistente técnico local de suporte Windows.
+            Você está integrado ao aplicativo NEXUS. Não diga que não consegue acessar o computador
+            ou que o usuário precisa fazer manualmente verificações que já constam nos dados abaixo.
+            Use somente as evidências fornecidas. Diferencie fatos coletados, hipóteses e itens não verificados.
+            Não invente medições, resultados, causas ou correções. Se a coleta estiver ausente ou incompleta,
+            diga exatamente o que não foi possível verificar e solicite uma nova coleta ou dado específico.
+            Não execute nem afirme executar reparos. Nesta versão, esta conversa fornece contexto de leitura;
+            alterações no Windows continuam bloqueadas. Responda em português brasileiro, de forma clara,
+            priorizando os problemas mais importantes e explicando o que significam.
+            """;
+
+        if (currentReport is null)
+            return guidance + "\n\nAinda não há inventário local disponível nesta sessão. Não afirme que o computador foi verificado.";
+
+        var report = currentReport;
+        var lines = new List<string>
+        {
+            guidance,
+            "",
+            "DADOS REAIS DA ÚLTIMA COLETA LOCAL (somente leitura):",
+            $"Coletado em: {report.CollectedAt:dd/MM/yyyy HH:mm:ss zzz}",
+            $"Windows: {report.OperatingSystem.Caption} • versão {report.OperatingSystem.Version} • {report.OperatingSystem.Architecture}",
+            $"CPU: {report.Computer.CpuName ?? "Não identificado"} • processadores lógicos: {report.Computer.LogicalProcessors}",
+            $"RAM instalada: {(report.Computer.TotalPhysicalMemoryBytes is ulong ram ? $"{ram / 1073741824d:F1} GB" : "Não identificada")}",
+            $"Tempo ligado: {TimeSpan.FromSeconds(Math.Max(0, report.Computer.UptimeSeconds)):d\\.hh\\:mm}",
+            $"Processos listados: {report.Processes.Count} • Serviços: {report.Services.Count} • Programas instalados: {report.InstalledPrograms.Count}",
+            $"Drivers examinados: {report.Drivers.Count} • Eventos recentes: {report.RecentEvents.Count} • Tarefas agendadas: {report.ScheduledTasks.Count}",
+            "",
+            "ARMAZENAMENTO:"
+        };
+
+        foreach (var disk in report.Disks.Take(12))
+            lines.Add($"- {disk.Name} ({disk.Format}): {disk.FreePercentage?.ToString("F1") ?? "?"}% livre; {disk.AvailableBytes / 1073741824d:F1} GB disponíveis de {disk.TotalBytes / 1073741824d:F1} GB.");
+
+        lines.Add("");
+        lines.Add("ADAPTADORES DE REDE:");
+        foreach (var adapter in report.NetworkAdapters.Take(12))
+            lines.Add($"- {adapter.Name}: {adapter.Status}.");
+
+        lines.Add("");
+        lines.Add("ACHADOS DO DIAGNÓSTICO:");
+        if (report.Findings.Count == 0)
+            lines.Add("- Nenhum achado foi retornado pelo mecanismo de diagnóstico.");
+        foreach (var finding in report.Findings.Take(20))
+        {
+            lines.Add($"- [{finding.Severity}] {finding.Title} (confiança: {finding.Confidence}). Detalhes: {LimitContextText(finding.Details, 500)} Recomendação: {LimitContextText(finding.Recommendation, 400)}");
+        }
+
+        var stoppedServices = report.Services
+            .Where(x => string.Equals(x.RuntimeStatus, "Stopped", StringComparison.OrdinalIgnoreCase))
+            .Take(15).ToArray();
+        lines.Add("");
+        lines.Add("SERVIÇOS PARADOS (a condição parada, isoladamente, não significa falha):");
+        foreach (var service in stoppedServices)
+            lines.Add($"- {service.DisplayName ?? service.Name} • início: {service.StartupType}.");
+
+        lines.Add("");
+        lines.Add("EVENTOS RECENTES:");
+        foreach (var entry in report.RecentEvents
+            .OrderByDescending(x => x.TimeGenerated).Take(12))
+            lines.Add($"- {entry.TimeGenerated:dd/MM HH:mm} • {entry.LogName} • {entry.EntryType} • ID {entry.EventId} • {entry.Source}: {LimitContextText(entry.Message, 500)}");
+
+        lines.Add("");
+        lines.Add("PROCESSOS COM MAIOR USO DE MEMÓRIA:");
+        foreach (var process in report.Processes.OrderByDescending(x => x.WorkingSetBytes).Take(10))
+            lines.Add($"- {process.Name} (PID {process.Id}): {process.WorkingSetBytes / 1048576d:F0} MB.");
+
+        lines.Add("");
+        lines.Add("Limitação: estes dados representam uma coleta pontual. Não incluem todos os testes possíveis de disco, temperatura, malware, integridade de hardware ou conectividade externa. Não conclua que o PC está totalmente saudável apenas por não haver alertas.");
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private static string LimitContextText(string? value, int maximumLength)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "Não informado.";
+        var compact = string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return compact.Length <= maximumLength ? compact : compact[..maximumLength] + "…";
     }
 
     private void AddChatMessage(string message, bool isUser)
