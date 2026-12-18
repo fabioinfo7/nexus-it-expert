@@ -14,6 +14,7 @@
 - [x] Coleta limitada de avisos/erros dos logs System e Application.
 - [x] Inclusão dos resultados no relatório JSON.
 - [x] Build e testes automatizados no GitHub Actions (Windows).
+- [x] Scanner de programas instalados via Registro (HKLM/HKCU, 32/64 bits).
 - [ ] Scanner de atualizações instaladas e drivers.
 - [ ] Diagnóstico de inicialização e tarefas agendadas.
 - [ ] Relatórios com severidade, evidências e nível de confiança.
