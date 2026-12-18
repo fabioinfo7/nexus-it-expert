@@ -4,7 +4,7 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 
 ## Estado atual
 
-**Versão:** 1.0.0-dev  
+**Versão:** 1.1.0-dev  
 **Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de IA e orquestrador integrado a ferramentas tipadas de leitura.
 
 ### Recursos implementados
@@ -16,7 +16,9 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 - Planejador de tarefas por IA com JSON validado e allowlist.
 - Orquestrador que conecta planos a ferramentas explicitamente registradas.
 - Execução automática restrita a ferramentas locais somente leitura e sem argumentos gerados pelo modelo.
-- Bloqueio no Tool Registry de qualquer ferramenta que não seja ReadOnly enquanto o fluxo de aprovação não existir.
+- Gate de autorização explícita para ferramentas RequiresApproval: escopo vinculado à ferramenta, alvo, hash dos argumentos, sessão e ator.
+- Consentimento de uso único, com desafio de confirmação, até três tentativas, expiração curta e bloqueio por padrão.
+- Auditoria de metadados da autorização sem armazenar argumentos, códigos de confirmação ou tokens.
 - Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
 - Testes automatizados no GitHub Actions (Windows).
 
@@ -60,7 +62,8 @@ O comando de assistência envia somente o pedido digitado ao modelo local. O mod
 - A ferramenta de evento exige campos estruturados fornecidos pelo usuário; a integração atual não inventa nem preenche esses dados.
 - Não há execução de PowerShell arbitrário, scripts gerados pela IA ou comandos genéricos.
 - Ferramentas RequiresApproval e Restricted são bloqueadas no próprio Tool Registry até existir um fluxo explícito de autorização.
-- Ainda não há reparos, instalação/remoção de programas, memória persistente, backup ou acesso remoto.
+- O gate é infraestrutura em memória para integração com uma futura interface confiável; ainda não há interface de aprovação nem reparos reais. Reiniciar o processo elimina desafios e autorizações pendentes.
+- Ainda não há instalação/remoção de programas, memória persistente, backup ou acesso remoto.
 - Ollama e modelos são instalados separadamente pelo usuário.
 - Inventário e logs não são enviados automaticamente para serviços online.
 

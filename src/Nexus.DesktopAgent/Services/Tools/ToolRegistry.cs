@@ -5,8 +5,9 @@ public sealed class ToolRegistry
 {
     private readonly IReadOnlyDictionary<string, ITool> tools;
     private readonly IToolAuditSink audit;
+    private readonly IApprovalGate? approvalGate;
 
-    public ToolRegistry(IEnumerable<ITool> registeredTools, IToolAuditSink? auditSink = null)
+    public ToolRegistry(IEnumerable<ITool> registeredTools, IToolAuditSink? auditSink = null, IApprovalGate? approvalGate = null)
     {
         var map = new Dictionary<string, ITool>(StringComparer.Ordinal);
         foreach (var tool in registeredTools)
@@ -20,6 +21,7 @@ public sealed class ToolRegistry
 
         tools = map;
         audit = auditSink ?? new InMemoryToolAuditSink();
+        this.approvalGate = approvalGate;
     }
 
     public IReadOnlyList<ToolDefinition> ListTools() =>
@@ -35,18 +37,48 @@ public sealed class ToolRegistry
         var started = DateTimeOffset.UtcNow;
         var success = false;
         string? errorCode = null;
+        var authorizationStatus = "NotRequired";
 
         try
         {
-            if (tool.Definition.RiskLevel != ToolRiskLevel.ReadOnly)
+            if (tool.Definition.RiskLevel == ToolRiskLevel.Restricted)
             {
-                errorCode = "APPROVAL_GATE_NOT_IMPLEMENTED";
+                errorCode = "RESTRICTED_OPERATION";
+                authorizationStatus = "Denied";
                 return new(false, request.ToolId,
-                    "Execução bloqueada: esta ferramenta exige um fluxo de aprovação ainda não disponível.",
+                    "Execução bloqueada por política: esta categoria de operação não é permitida.",
                     ErrorCode: errorCode);
             }
 
             tool.ValidateArguments(request.Arguments);
+
+            if (tool.Definition.RiskLevel == ToolRiskLevel.RequiresApproval)
+            {
+                if (approvalGate is null || string.IsNullOrWhiteSpace(request.ApprovalId) ||
+                    string.IsNullOrWhiteSpace(request.TargetId) ||
+                    string.IsNullOrWhiteSpace(request.SessionId) ||
+                    string.IsNullOrWhiteSpace(request.ActorId))
+                {
+                    errorCode = "APPROVAL_REQUIRED";
+                    authorizationStatus = "Missing";
+                    return new(false, request.ToolId,
+                        "Execução bloqueada: falta autorização explícita válida para esta operação e alvo.",
+                        ErrorCode: errorCode);
+                }
+
+                var scope = ApprovalScope.Create(
+                    request.ToolId, request.TargetId, request.Arguments,
+                    request.SessionId, request.ActorId);
+                if (!approvalGate.TryConsume(request.ApprovalId, scope, out var denialCode))
+                {
+                    errorCode = denialCode;
+                    authorizationStatus = "Denied";
+                    return new(false, request.ToolId,
+                        "Execução bloqueada: a autorização está inválida, expirada, já foi usada ou não corresponde exatamente à operação.",
+                        ErrorCode: errorCode);
+                }
+                authorizationStatus = "ApprovedAndConsumed";
+            }
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(tool.Definition.TimeoutSeconds));
             var result = await tool.ExecuteAsync(request.Arguments, timeout.Token);
@@ -76,7 +108,7 @@ public sealed class ToolRegistry
         }
         finally
         {
-            audit.Record(new ToolAuditEntry(started, DateTimeOffset.UtcNow, request.ToolId, success, errorCode));
+            audit.Record(new ToolAuditEntry(started, DateTimeOffset.UtcNow, request.ToolId, success, errorCode, request.TargetId, request.ActorId, request.ApprovalId, authorizationStatus));
         }
     }
 }

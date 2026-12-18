@@ -1,6 +1,6 @@
 # Segurança e limites operacionais
 
-## Estado da versão 0.5.0
+## Estado da versão 1.1.0-dev
 O agente permanece somente leitura. Coleta inventário local, definições e estado de serviços, entradas de inicialização e uma amostra limitada de avisos/erros dos logs System e Application. O diagnóstico correlaciona eventos e estado de serviço apenas por regras explícitas e limitadas; não executa comandos nem faz chamadas de rede externas. Grava o relatório JSON localmente.
 
 ## Integração local de IA
@@ -34,3 +34,15 @@ Acesso remoto somente em máquinas autorizadas, com autenticação apropriada (K
 
 ## Relatórios
 Relatórios podem conter hostname, nome de usuário, caminhos, processos, serviços, eventos e detalhes de rede. Não publicar relatórios reais em repositórios públicos nem anexá-los a chamados sem revisar e remover dados sensíveis.
+
+## Gate de autorização 1.1
+
+- Ferramentas RequiresApproval exigem um grant emitido após um desafio explícito de confirmação.
+- O escopo inclui ID da ferramenta, alvo, hash SHA-256 dos argumentos JSON canonizados, sessão e ator.
+- O desafio expira em cinco minutos, permite no máximo três tentativas e o grant tem validade máxima de dez minutos (cinco por padrão).
+- O grant é consumido atomicamente antes da execução e não pode ser reutilizado; qualquer diferença no escopo causa bloqueio.
+- Operações Restricted permanecem proibidas, mesmo que alguém apresente um grant.
+- A auditoria registra apenas metadados da operação/autorização, nunca argumentos, código de confirmação ou token.
+- Desafios e grants são mantidos somente em memória e desaparecem ao encerrar o processo.
+
+**Limite importante:** a API de aprovação ainda precisa ser chamada exclusivamente por uma interface local confiável que mostre claramente ação, alvo e impacto e colete confirmação humana. O código de confirmação retornado pelo desafio é para apresentação pela interface; não deve ser tratado como prova de identidade. A autenticação forte do ator, proteção contra adulteração do processo local, armazenamento durável da auditoria e interface de aprovação ainda não estão implementados. Nenhum reparo real é habilitado nesta entrega.

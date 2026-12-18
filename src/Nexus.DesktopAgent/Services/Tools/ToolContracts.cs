@@ -2,9 +2,9 @@ using System.Text.Json;
 namespace Nexus.DesktopAgent.Services.Tools;
 public enum ToolRiskLevel { ReadOnly, RequiresApproval, Restricted }
 public sealed record ToolDefinition(string Id,string Name,string Description,ToolRiskLevel RiskLevel,int TimeoutSeconds);
-public sealed record ToolRequest(string ToolId,JsonElement Arguments);
+public sealed record ToolRequest(string ToolId, JsonElement Arguments, string? ApprovalId = null, string? TargetId = null, string? SessionId = null, string? ActorId = null);
 public sealed record ToolResult(bool Success,string ToolId,string Message,object? Data=null,string? ErrorCode=null);
-public sealed record ToolAuditEntry(DateTimeOffset StartedAt,DateTimeOffset CompletedAt,string ToolId,bool Success,string? ErrorCode);
+public sealed record ToolAuditEntry(DateTimeOffset StartedAt, DateTimeOffset CompletedAt, string ToolId, bool Success, string? ErrorCode, string? TargetId = null, string? ActorId = null, string? ApprovalId = null, string AuthorizationStatus = "NotRequired");
 public interface ITool { ToolDefinition Definition { get; } void ValidateArguments(JsonElement arguments); Task<ToolResult> ExecuteAsync(JsonElement arguments,CancellationToken cancellationToken); }
 public interface IToolAuditSink { void Record(ToolAuditEntry entry); }
 /// <summary>Auditoria em memória: registra metadados, nunca parâmetros ou resultados.</summary>
