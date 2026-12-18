@@ -16,6 +16,7 @@
 ## Em desenvolvimento
 - [x] 1.15 — Auditoria durável das consultas remotas, com identidade do operador, resultado e contagens; sem credenciais ou dados coletados (CI validado).
 - [x] 1.16 — Interface tabular de serviços/processos, pesquisa, filtros e indicadores de recursos (CI validado).
+- [x] 1.26 — Eventos remotos System/Application (até 75 por log, 7 dias), exibição no inventário, comparação/exportação e auditorias no SSD portátil (aguardando CI).
 
 ## Em desenvolvimento — arquitetura portátil
 - [x] 1.17 — Gerenciador inicial do runtime Ollama portátil: procura apenas o executável dentro do SSD, direciona modelos para Data/AI/Models, inicia e encerra o processo próprio, sem instalar ou adotar runtime do Windows (CI validado).\n- [x] 1.18 — Gerenciador de download de modelos pelo endpoint loopback portátil, com validação de identificador, progresso NDJSON, cancelamento e confirmação explícita de conclusão (CI pendente).

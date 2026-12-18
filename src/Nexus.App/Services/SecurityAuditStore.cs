@@ -11,8 +11,7 @@ public sealed class SecurityAuditStore
     private readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = false };
 
     public string AuditFilePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "NEXUS", "Audit", "security-audit.jsonl");
+        AppContext.BaseDirectory, "Data", "Audit", "security-audit.jsonl");
 
     public OperatorIdentity GetCurrentIdentity()
     {

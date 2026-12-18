@@ -18,8 +18,7 @@ public sealed class RemoteQueryAuditStore
     public RemoteQueryAuditStore(string? auditFilePath = null)
     {
         filePath = auditFilePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "NEXUS", "Audit", "remote-query-audit.jsonl");
+            AppContext.BaseDirectory, "Data", "Audit", "remote-query-audit.jsonl");
     }
 
     public string AuditFilePath => filePath;

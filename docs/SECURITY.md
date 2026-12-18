@@ -11,7 +11,7 @@ O agente permanece somente leitura. Coleta inventário local, definições e est
 - Nenhum modelo é baixado ou instalado automaticamente.
 
 ## Dados sensíveis nos relatórios
-Logs do Windows podem incluir nomes de usuário, caminhos, nomes de computadores, identificadores de dispositivos e detalhes de aplicativos. O relatório não deve ser publicado em repositório público nem compartilhado sem revisão. A coleta atual é limitada a 75 eventos por log, dos últimos sete dias, e trunca mensagens longas.
+Logs do Windows podem incluir nomes de usuário, caminhos, nomes de computadores, identificadores de dispositivos e detalhes de aplicativos. O relatório não deve ser publicado em repositório público nem compartilhado sem revisão. A coleta local é limitada a 75 eventos por log, dos últimos sete dias, e trunca mensagens longas. O inventário remoto também coleta até 75 eventos críticos/erros/avisos por log (System e Application), dos últimos sete dias, truncando cada mensagem em 1.800 caracteres. Esses eventos podem conter nomes, caminhos e dados operacionais; a coleta é explícita e os relatórios devem ser revisados antes do compartilhamento.
 
 ## Regras obrigatórias para as próximas versões
 - Não executar comandos arbitrários fornecidos pelo modelo.
@@ -56,8 +56,8 @@ O catálogo gera apenas planos não executáveis. Pré-checagens aparecem como `
 
 - A interface desktop identifica o usuário Windows atual e exibe o SID quando disponível.
 - A área Segurança permite registrar solicitações explícitas para operações previamente cadastradas.
-- Cada registro é acrescentado a um arquivo JSONL em `%LOCALAPPDATA%\\NEXUS\\Audit`, com horário UTC, usuário/SID, computador, sessão, operação e estado.
+- Cada registro é acrescentado a um arquivo JSONL em `Data/Audit` ao lado do executável no SSD, com horário UTC, usuário/SID, computador, sessão, operação e estado. A auditoria remota usa a mesma pasta portátil.
 - A auditoria não armazena argumentos, credenciais, códigos de confirmação ou tokens.
 - O botão de confirmação registra somente uma solicitação. Ele **não** aprova, não emite grant, não chama o ApprovalGate e não executa reparos.
 - Execução continua bloqueada: a interface WPF ainda não possui um canal IPC autenticado e protegido até o agente, nem autenticação forte contra adulteração do processo. O gate existente continua isolado e não é apresentado como uma fronteira de segurança pronta para produção.
-- O arquivo de auditoria fica no perfil local do operador e usa as permissões herdadas da pasta de dados do usuário. Isso não equivale a armazenamento inviolável; administradores locais ou processos com o mesmo nível de privilégio podem alterar arquivos.
+- Os arquivos de auditoria ficam na pasta `Data/Audit` da NEXUS e usam as permissões herdadas do SSD/pasta. Isso facilita transportar histórico e auditoria junto ao aplicativo, mas não equivale a armazenamento inviolável; administradores locais ou processos com o mesmo nível de privilégio podem alterar arquivos. Proteja fisicamente o SSD e mantenha cópias de segurança.
