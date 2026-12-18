@@ -1,0 +1,1 @@
+using System.Windows; namespace Nexus.App; public partial class App : Application { }

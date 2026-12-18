@@ -172,7 +172,7 @@ internal static class Program
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --repair-preflight operação [serviceName] | --support-guide "sintoma" | --support-plan "sintoma" | --support-evidence "procedure-id" | --ai-status | --ai-models | --ai-assist "problema"]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --repair-preflight operação [serviceName] | --support-guide <sintoma> | --support-plan <sintoma> | --support-evidence <procedure-id> | --ai-status | --ai-models | --ai-assist <problema>]");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
         Console.WriteLine("--repair-preflight  Executa pré-checagens locais somente leitura para um procedimento de reparo.");
         Console.WriteLine("--support-guide  Busca procedimentos de suporte sem executar reparos.");
