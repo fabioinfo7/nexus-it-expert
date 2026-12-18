@@ -40,6 +40,7 @@ public partial class MainWindow : Window
     private string activeModelPullStatus = "Nenhum download em andamento.";
     private bool activeModelPullRunning;
     private bool inventoryCollectionRunning;
+    private bool lastInventoryCollectionSucceeded;
     private long actionFeedbackSequence;
     private Action<OllamaPullProgress>? modelPullUiUpdate;
 
@@ -220,8 +221,10 @@ public partial class MainWindow : Window
             SystemHealth.Text = "COLETANDO…";
             SystemHealth.Foreground = new SolidColorBrush(Color.FromRgb(112, 205, 235));
             AgentStatusText.Text = "Agente coletando inventário local…";
+            lastInventoryCollectionSucceeded = false;
             var report = await CollectInventoryFromAgentAsync();
             currentReport = report;
+            lastInventoryCollectionSucceeded = true;
             CpuValue.Text = report.Computer.CpuName ?? "Não identificado";
             CpuDetail.Text = $"{report.Computer.LogicalProcessors} processadores lógicos";
             RamValue.Text = report.Computer.TotalPhysicalMemoryBytes is ulong bytes ? $"{bytes / 1073741824d:F1} GB" : "—";
@@ -257,6 +260,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            lastInventoryCollectionSucceeded = false;
             SystemHealth.Text = "FALHA NA COLETA";
             SystemHealth.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
             AgentStatusText.Text = $"Falha na coleta: {ex.Message}";
@@ -1293,6 +1297,11 @@ public partial class MainWindow : Window
             {
                 AddChatMessage("Vou atualizar a leitura do computador agora. Vou usar os dados coletados para responder, sem fazer alterações no Windows.", false);
                 await RefreshInventoryAsync();
+                if (!lastInventoryCollectionSucceeded || currentReport is null)
+                {
+                    AddChatMessage($"Não consegui concluir a coleta do computador. Não vou inventar um diagnóstico. Detalhe: {AgentStatusText.Text}", false);
+                    return;
+                }
             }
 
             conversation.Add(new AiChatMessage("user", prompt));
@@ -1312,7 +1321,7 @@ public partial class MainWindow : Window
     {
         string[] triggers =
         [
-            "saúde do computador", "saude do computador", "saúde do meu computador", "saude do meu computador", "saúde do pc", "saude do pc", "verificar a saúde", "verifique a saúde", "fazer um diagnóstico", "fazer diagnostico",
+            "saúde do computador", "saude do computador", "saúde do meu computador", "saude do meu computador", "saúdo do computador", "saudo do computador", "saúdo do meu computador", "saudo do meu computador", "saúde do pc", "saude do pc", "verificar a saúde", "verificar a saúdo", "verificar saudo", "verifique a saúde", "fazer um diagnóstico", "fazer diagnostico",
             "verificar meu computador", "verifique meu computador", "verificar o computador",
             "diagnóstico do computador", "diagnostico do computador", "diagnóstico do pc",
             "diagnostico do pc", "analisar meu computador", "analise meu computador",
