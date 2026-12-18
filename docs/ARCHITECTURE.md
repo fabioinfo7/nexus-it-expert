@@ -9,6 +9,7 @@
 - **AiTaskPlanner:** transforma pedido em plano JSON validado; não executa ferramentas.
 - **ToolRegistry:** catálogo explícito, validação, timeout, cancelamento e auditoria.
 - **AiTaskOrchestrator:** conecta plano validado a ferramentas registradas; só permite execução automática de ferramentas ReadOnly sem argumentos gerados pelo modelo.
+- **SupportProcedureCatalog:** triagem determinística por palavras-chave, com perguntas, verificações somente leitura, evidências e próximos passos; não executa comandos.
 
 ## Fluxo da assistência
 
@@ -23,6 +24,10 @@
 ## Limites deliberados
 
 O modelo não recebe inventário/logs automaticamente. O modelo não fornece argumentos executáveis. A ferramenta de evento não recebe dados inventados: exige os campos reais do evento. Não existe executor genérico de shell.
+
+## Catálogo de suporte
+
+O catálogo retorna hipóteses de procedimento por correspondência de palavras-chave. O resultado é uma orientação de triagem e não confirma a causa do sintoma. Cada procedimento explicita perguntas, verificações sem alteração do sistema e evidências recomendadas. A etapa não executa PowerShell, comandos de reparo ou alterações de configuração.
 
 ## Próxima arquitetura
 

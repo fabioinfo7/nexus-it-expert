@@ -13,12 +13,13 @@
 
 ## Próximas entregas
 
-- [ ] 0.9 — Catálogo de procedimentos de suporte e pré-checagens de reparo, ainda sem executar alterações.
-- [ ] 1.0 — Gate de autorização explícita, registro de consentimento, escopo e expiração; testes de bloqueio.
-- [ ] 1.1 — Primeiras ações de reparo controladas, reversibilidade/backup quando aplicável e validação pós-ação.
-- [ ] 1.2 — Interface desktop e chat integrado.
-- [ ] 1.3 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
-- [ ] 1.4 — Gerenciamento remoto autenticado, com privilégios mínimos e autorização por operação.
+- [x] 0.9 — Catálogo inicial de procedimentos de suporte, busca local por sintomas e verificações somente leitura.
+- [ ] 1.0 — Pré-checagens estruturadas e coleta direcionada de evidências para procedimentos de suporte.
+- [ ] 1.1 — Gate de autorização explícita, registro de consentimento, escopo e expiração; testes de bloqueio.
+- [ ] 1.2 — Primeiras ações de reparo controladas, reversibilidade/backup quando aplicável e validação pós-ação.
+- [ ] 1.3 — Interface desktop e chat integrado.
+- [ ] 1.4 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
+- [ ] 1.5 — Gerenciamento remoto autenticado, com privilégios mínimos e autorização por operação.
 
 ## Regras permanentes
 

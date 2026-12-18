@@ -28,6 +28,12 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length > 0 && args[0] == "--support-guide")
+        {
+            var symptom = string.Join(' ', args.Skip(1)).Trim();
+            return RunSupportGuide(symptom);
+        }
+
         if (args.Length > 0 && (args[0] == "--ai-status" || args[0] == "--ai-models"))
             return await RunAiCommandAsync(args[0]);
 
@@ -81,6 +87,25 @@ internal static class Program
         {
             Console.Error.WriteLine($"Falha ao coletar inventário: {ex.Message}");
             return 1;
+        }
+    }
+
+    private static int RunSupportGuide(string symptom)
+    {
+        try
+        {
+            var matches = new Nexus.DesktopAgent.Services.Support.SupportProcedureCatalog()
+                .FindMatches(symptom);
+            Console.WriteLine(JsonSerializer.Serialize(matches, JsonOptions));
+            if (matches.Count == 0)
+                Console.WriteLine("Nenhum procedimento correspondente. Descreva melhor o sintoma.");
+            Console.WriteLine("Orientações de investigação somente leitura. Nenhum comando ou reparo foi executado.");
+            return matches.Count == 0 ? 4 : 0;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
         }
     }
 
@@ -146,8 +171,9 @@ internal static class Program
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --ai-status | --ai-models | --ai-assist \"problema\"]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --support-guide \"sintoma\" | --ai-status | --ai-models | --ai-assist \"problema\"]");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
+        Console.WriteLine("--support-guide  Busca procedimentos de suporte sem executar reparos.");
         Console.WriteLine("--ai-status  Verifica se o Ollama local está disponível.");
         Console.WriteLine("--ai-models  Lista os modelos instalados no Ollama local.");
         Console.WriteLine("--ai-assist  Planeja e executa ferramentas locais de diagnóstico somente leitura.");

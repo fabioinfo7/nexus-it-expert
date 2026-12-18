@@ -4,7 +4,7 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.8.0-dev  
+**Versão:** 0.9.0-dev  
 **Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de IA e orquestrador integrado a ferramentas tipadas de leitura.
 
 ### Recursos implementados
@@ -19,6 +19,17 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 - Bloqueio no Tool Registry de qualquer ferramenta que não seja ReadOnly enquanto o fluxo de aprovação não existir.
 - Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
 - Testes automatizados no GitHub Actions (Windows).
+
+## Catálogo de suporte Windows
+
+A consulta local de procedimentos não depende de Ollama:
+
+```powershell
+NEXUSAgent.exe --support-guide "Meu Outlook não abre"
+NEXUSAgent.exe --support-guide "Estou sem internet no Wi-Fi"
+```
+
+O catálogo organiza perguntas de esclarecimento, verificações somente leitura, evidências a coletar e próximos passos possíveis. A correspondência por palavras-chave é apenas uma triagem inicial, não um diagnóstico confirmado. Nenhum comando é executado e nenhuma configuração é alterada.
 
 ## Assistência por IA
 
