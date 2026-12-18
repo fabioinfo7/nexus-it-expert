@@ -465,6 +465,12 @@ public sealed class RemoteSystemDetailsWindow : Window
         processSummary.Text = $"EXIBINDO {filtered.Count:N0} DE {allProcesses.Count:N0}   •   MEMÓRIA SOMADA DOS PROCESSOS LISTADOS: {FormatBytes((long)memory)}";
     }
 
+    private static DataGrid CreateGrid() => new()
+    {
+        Margin = new Thickness(0, 8, 0, 0),
+        MinHeight = 260
+    };
+
     private static void ConfigureGrid(DataGrid grid)
     {
         grid.AutoGenerateColumns = false;
