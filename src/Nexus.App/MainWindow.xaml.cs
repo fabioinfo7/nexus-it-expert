@@ -205,7 +205,7 @@ public partial class MainWindow : Window
     private async Task ShowAiModelsAsync()
     {
         PlaceholderTitle.Text = "Central de modelos de IA";
-        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela NEXUS. Os arquivos são armazenados exclusivamente na pasta Data\\AI\\Models junto à aplicação no SSD externo.";
+        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela NEXUS. Todos os modelos ficam exclusivamente em Data\\AI\\Models, dentro da pasta da NEXUS. O caminho completo é exibido abaixo.";
         if (!portableRuntimeReady || portableAiRuntime is null)
         {
             AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA NEXUS não utilizará uma instalação Ollama encontrada no Windows.");
@@ -241,6 +241,7 @@ public partial class MainWindow : Window
         }
 
         var layout = portableAiRuntime.Layout;
+        Directory.CreateDirectory(layout.ModelsDirectory);
         var installation = await portableAiRuntime.InspectInstallationAsync();
         AddInfo("Integridade do runtime portátil",
             $"{installation.Message}\nVersão: {(installation.Version.Length > 0 ? installation.Version : "não identificada")}\nExecutável: {layout.RuntimeExecutable}\nTamanho: {installation.ExecutableSizeBytes / 1048576d:F1} MB");
@@ -257,7 +258,10 @@ public partial class MainWindow : Window
         }
         catch (Exception) { }
 
-        AddInfo("Armazenamento portátil", $"Pasta dos modelos: {modelPath}\\nEspaço disponível: {freeSpace}\\nRuntime: {layout.RuntimeExecutable}");
+        AddInfo("Pasta exclusiva dos modelos de IA", $"CAMINHO COMPLETO:\\n{modelPath}\\n\\nOs arquivos de modelos serão armazenados nesta pasta, independentemente de o aplicativo estar no SSD externo ou em outra unidade.\\nEspaço disponível: {freeSpace}\\nRuntime portátil: {layout.RuntimeExecutable}");
+        var openModelsFolder = new Button { Content = "Abrir pasta dos modelos", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 14) };
+        openModelsFolder.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = modelPath, UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(this, $"Não foi possível abrir a pasta: {ex.Message}", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
+        PlaceholderContent.Children.Add(openModelsFolder);
         var hardware = new WindowsAiHardwareScanner().Collect();
         var gpuText = hardware.Gpus.Count == 0 ? "GPU não identificada" : string.Join("; ", hardware.Gpus.Select(g =>
             $"{g.Name} ({(g.DedicatedMemoryBytes.HasValue ? $"{g.DedicatedMemoryBytes.Value / 1073741824d:F1} GB dedicados" : "VRAM não informada pelo Windows")})"));
