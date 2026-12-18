@@ -97,6 +97,7 @@ public partial class MainWindow : Window
         var portableStart = await portableAiRuntime.EnsureStartedAsync();
         portableRuntimeReady = portableStart.IsReady;
         portableRuntimeMessage = portableStart.Message;
+        LoadSelectedModelPreference();
         await RefreshAiStatusAsync();
         await ResumePendingModelDownloadAsync();
     }
@@ -343,7 +344,12 @@ public partial class MainWindow : Window
                 selectedModel = string.Empty;
                 return;
             }
-            selectedModel = status.Models.FirstOrDefault()?.Name ?? string.Empty;
+            var preferredModel = selectedModel;
+            selectedModel = status.Models.FirstOrDefault(x => string.Equals(x.Name, preferredModel, StringComparison.OrdinalIgnoreCase))?.Name
+                ?? status.Models.FirstOrDefault()?.Name
+                ?? string.Empty;
+            if (selectedModel.Length > 0)
+                PersistSelectedModelPreference(selectedModel);
             aiClient = selectedModel.Length > 0 ? new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile) : null;
             AiStatusText.Text = selectedModel.Length > 0
                 ? $"IA portátil: {selectedModel}"
@@ -508,6 +514,7 @@ public partial class MainWindow : Window
                 if (models.Count == 0) return;
                 var selected = models.FirstOrDefault(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)) ?? models[0];
                 selectedModel = selected.Name;
+                PersistSelectedModelPreference(selectedModel);
                 installed.SelectedItem = installed.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag as string, selectedModel, StringComparison.OrdinalIgnoreCase));
                 aiClient?.Dispose();
                 aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile);
@@ -520,6 +527,7 @@ public partial class MainWindow : Window
         {
             if (installed.SelectedItem is not ListBoxItem { Tag: string model }) return;
             selectedModel = model;
+            PersistSelectedModelPreference(selectedModel);
             aiClient?.Dispose();
             aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = model }, inferenceProfile);
             AiStatusText.Text = $"IA portátil: {model}";
@@ -581,6 +589,39 @@ public partial class MainWindow : Window
     }
 
     private string ModelDownloadStatePath => Path.Combine(AppContext.BaseDirectory, "Data", "AI", "download-state.json");
+    private string SelectedModelStatePath => Path.Combine(AppContext.BaseDirectory, "Data", "AI", "selected-model.json");
+
+    private void LoadSelectedModelPreference()
+    {
+        try
+        {
+            if (!File.Exists(SelectedModelStatePath)) return;
+            var saved = JsonSerializer.Deserialize<SelectedModelPreference>(File.ReadAllText(SelectedModelStatePath));
+            if (saved is not null && PortableOllamaModelManager.IsValidModelName(saved.ModelName))
+                selectedModel = saved.ModelName;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            selectedModel = string.Empty;
+        }
+    }
+
+    private void PersistSelectedModelPreference(string modelName)
+    {
+        if (!PortableOllamaModelManager.IsValidModelName(modelName)) return;
+        try
+        {
+            var directory = Path.GetDirectoryName(SelectedModelStatePath)!;
+            Directory.CreateDirectory(directory);
+            var temporary = SelectedModelStatePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new SelectedModelPreference(modelName, DateTimeOffset.UtcNow)));
+            File.Move(temporary, SelectedModelStatePath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            activeModelPullStatus = $"Modelo ativo nesta sessão, mas não foi possível salvar a seleção no SSD: {ex.Message}";
+        }
+    }
 
     private void EnsureModelManager()
     {
@@ -662,6 +703,7 @@ public partial class MainWindow : Window
     }
 
     private sealed record PendingModelDownload(string ModelName, DateTimeOffset StartedAt);
+    private sealed record SelectedModelPreference(string ModelName, DateTimeOffset SelectedAt);
 
     private void ShowRemoteIT()
     {
@@ -1236,8 +1278,11 @@ public partial class MainWindow : Window
         ChatInput.Clear();
         AddChatMessage(prompt, true);
         if (aiClient is null || string.IsNullOrWhiteSpace(selectedModel))
+            await RefreshAiStatusAsync();
+
+        if (aiClient is null || string.IsNullOrWhiteSpace(selectedModel))
         {
-            AddChatMessage("Ainda não consigo responder porque a IA local não está preparada. Clique em “Preparar IA local” acima para abrir a Central de modelos. Primeiro prepare o runtime portátil e depois baixe um modelo. Tudo ficará na pasta da NEXUS; nada será instalado no Windows.", false);
+            AddChatMessage(ChatModelStatusText.Text, false);
             return;
         }
         try
