@@ -21,6 +21,7 @@ public sealed class WindowsConfigurationScannerTests
         {
             Assert.False(string.IsNullOrWhiteSpace(service.Name));
             Assert.False(string.IsNullOrWhiteSpace(service.StartupType));
+            Assert.False(string.IsNullOrWhiteSpace(service.RuntimeStatus));
         });
     }
 
@@ -38,6 +39,24 @@ public sealed class WindowsConfigurationScannerTests
             Assert.False(string.IsNullOrWhiteSpace(entry.Name));
             Assert.False(string.IsNullOrWhiteSpace(entry.Command));
             Assert.False(string.IsNullOrWhiteSpace(entry.Scope));
+        });
+    }
+
+    [Fact]
+    public void CollectRecentWarningsAndErrors_ReturnsBoundedRecentSample()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var events = new WindowsEventLogScanner().CollectRecentWarningsAndErrors();
+
+        Assert.NotNull(events);
+        Assert.True(events.Count <= 150);
+        Assert.All(events, item =>
+        {
+            Assert.Contains(item.LogName, new[] { "System", "Application" });
+            Assert.Contains(item.EntryType, new[] { "Warning", "Error" });
+            Assert.True(item.TimeGenerated <= DateTimeOffset.Now.AddMinutes(1));
         });
     }
 }
