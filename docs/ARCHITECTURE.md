@@ -1,52 +1,45 @@
 # Arquitetura da NEXUS IT EXPERT
 
 ## Fluxo alvo
-
-1. Interface recebe pedido por texto (voz é uma etapa futura).
-2. AI Core interpreta o pedido e propõe um plano estruturado.
-3. Adaptive Task Engine divide o trabalho em etapas.
-4. Tool Manager seleciona operações tipadas e permitidas.
+1. Interface recebe pedido por texto (voz futura).
+2. AI Core interpreta e propõe plano estruturado.
+3. Adaptive Task Engine divide o trabalho.
+4. Tool Manager resolve IDs em um registro explícito.
 5. Security Manager classifica risco e solicita autorização.
-6. Desktop Agent executa operações locais ou remotas.
-7. Verificadores conferem pré-condições e pós-condições.
+6. Desktop Agent executa operações locais/remotas.
+7. Verificadores conferem pré e pós-condições.
 8. Report Engine apresenta evidências, falhas e resultado.
 
-A IA não recebe acesso irrestrito ao terminal. Ela solicita operações por contratos tipados; o agente valida parâmetros e permissões.
+A IA não recebe acesso irrestrito ao terminal. Operações são contratos tipados validados localmente.
+
+## Tool Manager — fundação implementada
+O Tool Manager usa ToolDefinition, ToolRequest, ToolResult e ITool. ToolRegistry aceita somente ferramentas registradas, rejeita IDs desconhecidos, valida argumentos, aplica timeout/cancelamento e trata falhas sem expor exceções internas. A auditoria inicial é em memória, limitada a metadados e sem parâmetros ou conteúdo.
+
+Ferramentas disponíveis:
+- collect_local_inventory: coleta local e retorna resumo do inventário e achados.
+- inspect_diagnostic_findings: coleta e retorna achados com evidências e confiança.
+- explain_windows_event: valida e estrutura evento fornecido; não consulta Event Viewer nem determina causa.
+
+Todas têm risco ReadOnly. Não existe executor genérico de PowerShell, shell, processo ou script. O planejador ainda não está ligado ao registro por um orquestrador.
 
 ## Módulos planejados
-
-- Desktop Agent: execução local no Windows.
-- System Scanner: inventário de hardware, sistema, armazenamento, rede e processos.
-- Log Analyzer: eventos e logs de sistema/aplicativos.
-- Diagnostic Core: correlação de evidências e hipóteses.
-- Windows Support & Repair: procedimentos de reparo conhecidos e verificáveis.
-- Adaptive Task Engine: planejamento e orquestração de tarefas.
-- Tool Manager: catálogo de ferramentas e schemas.
-- Security Manager: autorização, auditoria, limites e cancelamento.
-- Remote IT Manager: inventário e administração remota autenticada.
-- Backup & Recovery: backup versionado, manifesto, hashes e restauração com tratamento de conflitos.
-- Knowledge Base: procedimentos documentados e fontes confiáveis.
-- Report Engine: relatórios locais e rastreáveis.
-
-## Estado da IA local e planejamento
-
-O cliente Ollama usa somente um endpoint HTTP loopback validado. O planejador recebe o pedido explicitamente fornecido e solicita ao modelo um objeto JSON com resumo, pergunta de esclarecimento ou etapas. O resultado passa por validação local de campos, limites e allowlist de identificadores. Os identificadores collect_local_inventory, inspect_diagnostic_findings e explain_windows_event são apenas propostas nesta versão; nenhum executor está conectado. Respostas inválidas ou identificadores desconhecidos são rejeitados. Nenhum inventário ou log é anexado automaticamente.
+- Desktop Agent, System Scanner, Log Analyzer e Diagnostic Core.
+- Windows Support & Repair e Adaptive Task Engine.
+- Tool Manager e Security Manager.
+- Remote IT Manager e Backup & Recovery.
+- Knowledge Base e Report Engine.
 
 ## Segurança
-
-- IA nunca recebe shell irrestrito.
-- Conteúdo de logs e eventos é dado não confiável, nunca instrução de sistema.
-- Ferramentas devem ter schemas tipados, validação de parâmetros e allowlist.
+- Logs e eventos são dados não confiáveis, nunca instruções.
 - Ações de escrita exigem consentimento específico, pré-checagens, auditoria e verificação posterior.
-- Credenciais não são incluídas em prompts, histórico ou relatórios.
-- A resposta do modelo nunca é evidência de execução bem-sucedida.
+- Credenciais não entram em prompts, histórico ou relatórios.
+- Resposta do modelo nunca comprova execução.
+- Timeout/cancelamento são cooperativos; APIs síncronas do Windows podem não parar imediatamente.
 
 ## Princípios
-
-- Evidência antes de diagnóstico.
-- Hipóteses identificadas como hipóteses.
+- Evidência antes de diagnóstico; hipóteses não são causa raiz confirmada.
 - Nenhuma alteração destrutiva silenciosa.
-- Autorização por operação, não uma autorização genérica permanente.
-- Verificação depois de cada ação.
+- Autorização por operação.
+- Verificação após cada ação.
 - Segredos nunca enviados ao modelo ou gravados em relatórios.
 - Falhas e limitações relatadas explicitamente.

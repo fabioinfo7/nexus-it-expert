@@ -1,62 +1,56 @@
 # Roadmap
 
 ## 0.1 — Agente local de inventário
-- [x] Estrutura inicial do repositório.
-- [x] Agente CLI Windows em modo somente leitura.
-- [x] Inventário básico e relatório JSON.
-- [ ] Executar no Windows 11 do usuário e revisar o relatório.
+- [x] Estrutura inicial, agente CLI somente leitura e relatório JSON.
+- [ ] Validar no Windows 11 real.
 
 ## 0.2/0.3 — Inventário aprofundado
-- [x] Inventário de serviços, inicialização, programas, drivers, hotfixes, tarefas e eventos.
-- [x] Build e testes automatizados no GitHub Actions (Windows).
-- [ ] Validação funcional no Windows 11 real.
+- [x] Serviços, inicialização, programas, drivers, hotfixes, tarefas e eventos.
+- [x] Build e testes automatizados no GitHub Actions.
+- [ ] Validar no Windows real.
 
 ## 0.4 — NEXUS Diagnostic Core
-- [x] Regras transparentes para espaço em disco, eventos recorrentes, inicialização, tarefas e drivers.
-- [x] Correlação conservadora de serviço parado com evento recente compatível.
-- [ ] Testes com dados reais anonimizados e ajuste de falsos positivos.
-- [ ] Validação funcional no Windows 11 real.
+- [x] Regras para disco, eventos recorrentes, inicialização, tarefas e drivers.
+- [x] Correlação conservadora de serviço parado com evento compatível.
+- [ ] Ajustar falsos positivos com dados reais anonimizados.
 
 ## 0.5 — Adaptador de IA local
-- [x] Cliente Ollama local com endpoint loopback obrigatório.
-- [x] Verificação de disponibilidade e listagem de modelos.
-- [x] Chat sem ferramentas ou execução de comandos.
-- [ ] Instalar Ollama e validar modelo no computador do usuário.
+- [x] Cliente Ollama restrito a loopback, status, modelos e chat.
+- [ ] Instalar Ollama e validar modelo no PC do usuário.
 
-## 0.6 — AI Core e Adaptive Task Engine (fundação)
-- [x] Abstração de provedor de chat.
-- [x] Planejador de tarefas com resposta estruturada.
-- [x] Validação de identificadores de ferramentas por allowlist.
-- [x] Perguntas de esclarecimento quando faltarem dados.
-- [x] Testes para plano válido, ferramenta desconhecida e pedido vazio.
-- [ ] Interface conversacional.
-- [ ] Memória de conversa limitada e controlada.
-- [ ] Tool Manager e execução de ferramentas de leitura com pós-validação.
-- [ ] Aprovação explícita e trilha de auditoria antes de qualquer ação de escrita.
+## 0.6 — AI Core / Adaptive Task Engine
+- [x] Planejador estruturado, allowlist e perguntas de esclarecimento.
+- [x] Testes automatizados.
+- [ ] Interface conversacional e memória limitada.
 
-## 0.7 — Windows Support & Repair
+## 0.7 — Tool Manager (fundação somente leitura)
+- [x] Contratos tipados, registro explícito e rejeição de IDs desconhecidos/duplicados.
+- [x] Validação estrita de argumentos e propriedades extras.
+- [x] Timeout, cancelamento e tratamento seguro de falhas.
+- [x] Auditoria em memória sem parâmetros ou conteúdo.
+- [x] Ferramentas somente leitura para inventário, achados e estruturação de eventos.
+- [ ] Conectar planejador ao Tool Manager por orquestrador controlado.
+- [ ] Pós-validação e apresentação de evidências na interface.
+
+## 0.8 — Windows Support & Repair
 - [ ] Catálogo de procedimentos versionados.
-- [ ] SFC e DISM com pré-checagens, consentimento, timeout e validação posterior.
+- [ ] SFC/DISM com pré-checagens, consentimento, timeout e validação.
 - [ ] Reparos de rede e serviços com aprovação individual.
 - [ ] Auditoria, cancelamento e relatório antes/depois.
 
-## 0.8 — Backup & Recovery
-- [ ] Scanner e planejador de backup.
-- [ ] Manifesto, hashes, retomada e versionamento.
+## 0.9 — Backup & Recovery
+- [ ] Scanner, manifesto, hashes, retomada e versionamento.
 - [ ] Restauração com mapeamento de perfil e resolução de conflitos.
-- [ ] Tratamento específico de PST/OST do Outlook.
+- [ ] Tratamento PST/OST.
 
-## 0.9 — Remote IT Manager
-- [ ] Conexão autenticada e teste de pré-requisitos.
-- [ ] Inventário remoto.
+## 1.0 — Remote IT Manager
+- [ ] Conexão autenticada e inventário remoto.
 - [ ] Serviços, processos, software e eventos remotos.
-- [ ] Operações de alteração com confirmação e auditoria.
-- [ ] Execução em lote com limite de concorrência.
+- [ ] Alterações com confirmação e auditoria.
+- [ ] Operações em lote com concorrência limitada.
 
 ## Antes de cada release
-- Compilar em Windows suportado.
-- Executar testes automatizados.
-- Testar em máquina virtual com snapshot.
-- Testar permissões padrão e administrativas.
+- Compilar em Windows suportado e executar testes.
+- Testar em VM com snapshot e permissões padrão/administrativas.
 - Verificar logs, cancelamento, timeouts e falhas parciais.
 - Atualizar documentação e notas de versão.

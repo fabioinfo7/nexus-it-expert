@@ -4,31 +4,35 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.6.0-dev  
-**Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local e planejador inicial de tarefas por IA (somente proposta; sem execução de ferramentas).
+**Versão:** 0.7.0-dev  
+**Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de tarefas por IA e Tool Manager inicial com ferramentas tipadas somente leitura.
 
-### Recursos implementados no código
+### Recursos implementados
 - Inventário de hardware, Windows, discos, rede, processos, serviços, programas, drivers, hotfixes, tarefas e eventos.
-- Diagnóstico com regras transparentes, evidências, recomendações e nível de confiança.
-- Relatório JSON salvo localmente.
-- Cliente Ollama local: verificação de disponibilidade, listagem de modelos e chat por API HTTP local.
-- Planejador de tarefas por IA: converte um pedido em resumo, pergunta de esclarecimento ou plano estruturado em português.
-- Validação estrita do plano: limite de etapas, campos obrigatórios e identificadores de ferramentas permitidos.
+- Diagnóstico com regras transparentes, evidências, recomendações e confiança.
+- Relatório JSON local.
+- Cliente Ollama local: disponibilidade, modelos e chat por API HTTP local.
+- Planejador de tarefas por IA com JSON validado e allowlist.
+- Tool Manager com registro explícito, validação estrita, timeout, cancelamento e resultados estruturados.
+- Ferramentas somente leitura: inventário resumido, achados diagnósticos e estruturação de evento fornecido.
+- Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
 - Testes automatizados no GitHub Actions (Windows).
 
-### Limites do planejador de IA
-- O planejador apenas sugere etapas e ferramentas de leitura; não executa nenhuma delas.
-- Identificadores permitidos nesta fase: collect_local_inventory, inspect_diagnostic_findings e explain_windows_event.
-- Qualquer identificador fora da lista é rejeitado pelo validador.
-- A IA não recebe inventário, logs ou relatórios automaticamente; somente mensagens explicitamente enviadas pelo chamador.
-- Ainda não há interface de chat integrada, memória persistente, execução de ferramentas, reparos ou acesso remoto.
-- A instalação do Ollama e o download do modelo continuam manuais e separados.
+### Limites atuais
+- Planejador e Tool Manager ainda não estão conectados à interface de chat.
+- A ferramenta de evento estrutura dados; não determina causa automaticamente.
+- A coleta local ocorre somente quando uma ferramenta é chamada; não é enviada automaticamente à IA.
+- Ainda não há reparos, execução de comandos, memória persistente, backup ou acesso remoto.
+- Ollama e modelos são instalados separadamente pelo usuário.
+- Timeout/cancelamento são cooperativos; chamadas síncronas do Windows podem não parar imediatamente.
 
-### Segurança e privacidade
-- O agente continua somente leitura e não executa reparos nem altera configurações do Windows.
-- Não solicita nem armazena credenciais.
-- Não envia inventário ou logs para a internet.
-- A NEXUS nunca deve considerar a resposta da IA como prova de que uma operação foi executada.
+### Segurança
+- Não existe executor genérico de shell, PowerShell, processo ou script.
+- Somente ferramentas registradas podem ser chamadas.
+- Todas as ferramentas atuais são somente leitura.
+- Argumentos desconhecidos ou inválidos são rejeitados.
+- Auditoria não armazena argumentos, logs ou resultados sensíveis.
+- Nenhuma configuração do Windows é alterada por estas ferramentas.
 
 ## Requisitos
 - Windows 10/11 x64.
@@ -36,9 +40,6 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Visual Studio 2026 ou VS Code com extensão C#.
 
 ## Executar
-
-No Windows, abra PowerShell na pasta do repositório:
-
 ```powershell
 dotnet restore .\Nexus.sln
 dotnet build .\Nexus.sln -c Release
