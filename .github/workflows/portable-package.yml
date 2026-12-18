@@ -1,0 +1,81 @@
+name: NEXUS portable package
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      runtime_identifier:
+        description: Windows target architecture
+        required: true
+        default: win-x64
+        type: choice
+        options:
+          - win-x64
+          - win-arm64
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-portable-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore solution
+        run: dotnet restore Nexus.sln
+
+      - name: Run tests
+        run: dotnet test Nexus.sln --configuration Release --no-restore --logger "trx;LogFileName=nexus-tests.trx"
+
+      - name: Publish portable application
+        shell: pwsh
+        run: |
+          $rid = "win-x64"
+          if ("\${{ github.event_name }}" -eq "workflow_dispatch" -and "\${{ inputs.runtime_identifier }}" -ne "") {
+            $rid = "\${{ inputs.runtime_identifier }}"
+          }
+          .\scripts\Publish-Portable.ps1 -RuntimeIdentifier $rid
+
+      - name: Create ZIP and SHA-256
+        shell: pwsh
+        run: |
+          $rid = "win-x64"
+          if ("\${{ github.event_name }}" -eq "workflow_dispatch" -and "\${{ inputs.runtime_identifier }}" -ne "") {
+            $rid = "\${{ inputs.runtime_identifier }}"
+          }
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\NEXUS-Portable"
+          if (-not (Test-Path (Join-Path $package "NEXUS.exe"))) { throw "NEXUS.exe ausente no pacote." }
+          if (-not (Test-Path (Join-Path $package "NEXUSAgent.exe"))) { throw "NEXUSAgent.exe ausente no pacote." }
+          $zip = Join-Path $env:GITHUB_WORKSPACE "NEXUS-Portable-$rid.zip"
+          Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zip -CompressionLevel Optimal
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$zip.sha256" -Value "$hash  NEXUS-Portable-$rid.zip" -Encoding ASCII
+          Write-Host "Pacote: $zip"
+          Write-Host "SHA-256: $hash"
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEXUS-Portable-${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}-${{ github.sha }}
+          path: |
+            NEXUS-Portable-*.zip
+            NEXUS-Portable-*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
