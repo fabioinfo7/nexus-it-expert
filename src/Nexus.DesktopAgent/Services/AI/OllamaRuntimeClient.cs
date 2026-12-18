@@ -17,20 +17,30 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
     private readonly HttpClient _httpClient;
     private readonly OllamaRuntimeOptions _options;
     private readonly bool _ownsHttpClient;
+    private readonly OllamaInferenceProfile _inferenceProfile;
 
     public OllamaRuntimeClient(OllamaRuntimeOptions? options = null)
         : this(new HttpClient(), options ?? new OllamaRuntimeOptions(), ownsHttpClient: true) { }
 
     public OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options)
-        : this(httpClient, options, ownsHttpClient: false) { }
+        : this(httpClient, options, OllamaInferenceProfile.SafeDefault, ownsHttpClient: false) { }
+
+    public OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options, OllamaInferenceProfile inferenceProfile)
+        : this(httpClient, options, inferenceProfile, ownsHttpClient: false) { }
 
     private OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options, bool ownsHttpClient)
+        : this(httpClient, options, OllamaInferenceProfile.SafeDefault, ownsHttpClient) { }
+
+    private OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options, OllamaInferenceProfile inferenceProfile, bool ownsHttpClient)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(inferenceProfile);
         options.Validate();
+        inferenceProfile.Validate();
         _httpClient = httpClient;
         _options = options;
+        _inferenceProfile = inferenceProfile;
         _ownsHttpClient = ownsHttpClient;
 
         if (_httpClient.BaseAddress is null)
@@ -89,7 +99,12 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
         {
             Model = _options.Model,
             Messages = messages.Select(x => new ChatMessagePayload { Role = x.Role, Content = x.Content }).ToArray(),
-            Stream = false
+            Stream = false,
+            Options = new InferenceOptionsPayload
+            {
+                NumCtx = _inferenceProfile.ContextTokens,
+                NumThread = _inferenceProfile.CpuThreads
+            }
         };
 
         using var response = await _httpClient.PostAsJsonAsync("api/chat", request, cancellationToken);
@@ -140,6 +155,14 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
         public long? Size { get; set; }
     }
 
+    private sealed class InferenceOptionsPayload
+    {
+        [JsonPropertyName("num_ctx")]
+        public int NumCtx { get; init; }
+        [JsonPropertyName("num_thread")]
+        public int NumThread { get; init; }
+    }
+
     private sealed class ChatRequest
     {
         [JsonPropertyName("model")]
@@ -148,6 +171,8 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
         public required ChatMessagePayload[] Messages { get; init; }
         [JsonPropertyName("stream")]
         public bool Stream { get; init; }
+        [JsonPropertyName("options")]
+        public required InferenceOptionsPayload Options { get; init; }
     }
 
     private sealed class ChatMessagePayload

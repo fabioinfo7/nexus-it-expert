@@ -55,6 +55,8 @@ public sealed class OllamaRuntimeClientTests
         Assert.False(root.GetProperty("stream").GetBoolean());
         Assert.Equal("Olá", root.GetProperty("messages")[0].GetProperty("content").GetString());
         Assert.False(root.TryGetProperty("tools", out _));
+        Assert.Equal(4096, root.GetProperty("options").GetProperty("num_ctx").GetInt32());
+        Assert.True(root.GetProperty("options").GetProperty("num_thread").GetInt32() > 0);
     }
 
     [Fact]
@@ -65,6 +67,28 @@ public sealed class OllamaRuntimeClientTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => client.ChatAsync([new AiChatMessage("user", "Olá")]));
+    }
+
+    [Fact]
+    public async Task Chat_UsesHardwareAwareInferenceProfile()
+    {
+        string? requestBody = null;
+        var handler = new StubHandler(async request =>
+        {
+            requestBody = await request.Content!.ReadAsStringAsync();
+            return Json("""{"model":"qwen2.5:3b","message":{"role":"assistant","content":"Ok"},"done":true}""");
+        });
+        using var http = new HttpClient(handler);
+        var hardware = new AiHardwareProfile("CPU", 4, 8L * 1024 * 1024 * 1024, [], "64-bit");
+        var profile = OllamaInferenceProfile.Create(hardware);
+        using var client = new OllamaRuntimeClient(http, new OllamaRuntimeOptions { Model = "qwen2.5:3b" }, profile);
+
+        await client.ChatAsync([new AiChatMessage("user", "Teste")]);
+
+        using var document = System.Text.Json.JsonDocument.Parse(requestBody!);
+        var options = document.RootElement.GetProperty("options");
+        Assert.Equal(4096, options.GetProperty("num_ctx").GetInt32());
+        Assert.Equal(4, options.GetProperty("num_thread").GetInt32());
     }
 
     [Fact]
