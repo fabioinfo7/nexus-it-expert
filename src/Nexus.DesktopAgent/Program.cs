@@ -28,6 +28,18 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length > 0 && args[0] == "--support-plan")
+        {
+            var symptom = string.Join(' ', args.Skip(1)).Trim();
+            return RunSupportPlan(symptom);
+        }
+
+        if (args.Length > 0 && args[0] == "--support-evidence")
+        {
+            var procedureId = string.Join(' ', args.Skip(1)).Trim();
+            return RunSupportEvidence(procedureId);
+        }
+
         if (args.Length > 0 && args[0] == "--support-guide")
         {
             var symptom = string.Join(' ', args.Skip(1)).Trim();
@@ -86,6 +98,46 @@ internal static class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine($"Falha ao coletar inventário: {ex.Message}");
+            return 1;
+        }
+    }
+
+    private static int RunSupportPlan(string symptom)
+    {
+        try
+        {
+            var plan = new Nexus.DesktopAgent.Services.Support.SupportInvestigationPlanner()
+                .CreatePlan(symptom);
+            Console.WriteLine(JsonSerializer.Serialize(plan, JsonOptions));
+            Console.WriteLine("Plano não executável: pré-checagens ainda não foram realizadas e nenhuma configuração foi alterada.");
+            return plan is null ? 4 : 0;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+    }
+
+    private static int RunSupportEvidence(string procedureId)
+    {
+        try
+        {
+            var report = new Nexus.DesktopAgent.Services.Support.SupportEvidenceCollector(
+                new SystemInventoryService()).Collect(procedureId);
+            Console.WriteLine(JsonSerializer.Serialize(report, JsonOptions));
+            Console.WriteLine("Coleta local somente leitura concluída. Dados não foram enviados nem gravados em arquivo.");
+            Console.WriteLine("Revise dados locais antes de compartilhar o relatório.");
+            return 0;
+        }
+        catch (ArgumentException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Falha na coleta direcionada: {ex.Message}");
             return 1;
         }
     }
@@ -171,9 +223,11 @@ internal static class Program
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --support-guide \"sintoma\" | --ai-status | --ai-models | --ai-assist \"problema\"]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --support-guide \"sintoma\" | --support-plan \"sintoma\" | --support-evidence \"procedure-id\" | --ai-status | --ai-models | --ai-assist \"problema\"]");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
         Console.WriteLine("--support-guide  Busca procedimentos de suporte sem executar reparos.");
+        Console.WriteLine("--support-plan  Gera plano estruturado de investigação e pré-checagens.");
+        Console.WriteLine("--support-evidence  Coleta evidências locais direcionadas para um procedure-id.");
         Console.WriteLine("--ai-status  Verifica se o Ollama local está disponível.");
         Console.WriteLine("--ai-models  Lista os modelos instalados no Ollama local.");
         Console.WriteLine("--ai-assist  Planeja e executa ferramentas locais de diagnóstico somente leitura.");

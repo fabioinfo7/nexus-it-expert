@@ -4,7 +4,7 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.9.0-dev  
+**Versão:** 1.0.0-dev  
 **Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de IA e orquestrador integrado a ferramentas tipadas de leitura.
 
 ### Recursos implementados
@@ -19,6 +19,17 @@ Assistente portátil de suporte, diagnóstico e administração do Windows. O ag
 - Bloqueio no Tool Registry de qualquer ferramenta que não seja ReadOnly enquanto o fluxo de aprovação não existir.
 - Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
 - Testes automatizados no GitHub Actions (Windows).
+
+## Investigação estruturada e evidências direcionadas
+
+Gere um plano antes de coletar evidências:
+
+```powershell
+NEXUSAgent.exe --support-plan "Meu Outlook não abre"
+NEXUSAgent.exe --support-evidence "outlook-wont-start"
+```
+
+O plano lista pré-checagens ainda não realizadas, perguntas e evidências previstas. A coleta é local e somente leitura, seleciona campos relevantes para o procedimento e omite mensagens integrais de eventos, nome de usuário e nome do computador. Não envia dados nem grava relatório automaticamente. Revise qualquer saída antes de compartilhar.
 
 ## Catálogo de suporte Windows
 

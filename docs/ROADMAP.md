@@ -14,6 +14,7 @@
 ## Próximas entregas
 
 - [x] 0.9 — Catálogo inicial de procedimentos de suporte, busca local por sintomas e verificações somente leitura.
+- [x] 1.0 — Planos estruturados de investigação, pré-checagens declarativas e coleta local direcionada de evidências sem alterações.
 - [ ] 1.0 — Pré-checagens estruturadas e coleta direcionada de evidências para procedimentos de suporte.
 - [ ] 1.1 — Gate de autorização explícita, registro de consentimento, escopo e expiração; testes de bloqueio.
 - [ ] 1.2 — Primeiras ações de reparo controladas, reversibilidade/backup quando aplicável e validação pós-ação.

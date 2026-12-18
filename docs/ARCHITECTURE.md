@@ -10,6 +10,8 @@
 - **ToolRegistry:** catálogo explícito, validação, timeout, cancelamento e auditoria.
 - **AiTaskOrchestrator:** conecta plano validado a ferramentas registradas; só permite execução automática de ferramentas ReadOnly sem argumentos gerados pelo modelo.
 - **SupportProcedureCatalog:** triagem determinística por palavras-chave, com perguntas, verificações somente leitura, evidências e próximos passos; não executa comandos.
+- **SupportInvestigationPlanner:** transforma a triagem em plano tipado com pré-checagens declarativas; não afirma que uma checagem foi realizada.
+- **SupportEvidenceCollector:** coleta local e somente leitura de subconjuntos de inventário, por procedimento; exclui mensagens completas de eventos e identificadores pessoais do relatório.
 
 ## Fluxo da assistência
 
