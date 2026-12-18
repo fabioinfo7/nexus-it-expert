@@ -82,6 +82,15 @@ public partial class MainWindow : Window
 
         try
         {
+            var logDirectory = Path.Combine(AppContext.BaseDirectory, "Logs");
+            Directory.CreateDirectory(logDirectory);
+            var agentLogPath = Path.Combine(logDirectory, "agent-ipc.log");
+            void WriteAgentLog(string source, string? message)
+            {
+                if (string.IsNullOrWhiteSpace(message)) return;
+                try { File.AppendAllText(agentLogPath, $"[{DateTimeOffset.Now:O}] [{source}] {message}{Environment.NewLine}"); } catch { }
+            }
+
             var startInfo = new ProcessStartInfo
             {
                 FileName = agentPath,
@@ -89,16 +98,23 @@ public partial class MainWindow : Window
                 WorkingDirectory = AppContext.BaseDirectory,
                 UseShellExecute = false,
                 CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden
+                WindowStyle = ProcessWindowStyle.Hidden,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
             };
+            WriteAgentLog("NEXUS", $"Iniciando agente: {agentPath}");
             ownedAgentProcess = Process.Start(startInfo);
+            ownedAgentProcess?.OutputDataReceived += (_, e) => WriteAgentLog("STDOUT", e.Data);
+            ownedAgentProcess?.ErrorDataReceived += (_, e) => WriteAgentLog("STDERR", e.Data);
+            ownedAgentProcess?.BeginOutputReadLine();
+            ownedAgentProcess?.BeginErrorReadLine();
             if (ownedAgentProcess is null)
             {
                 AgentStatusText.Text = "Não foi possível iniciar o agente local.";
                 return;
             }
 
-            for (var attempt = 0; attempt < 8; attempt++)
+            for (var attempt = 0; attempt < 20; attempt++)
             {
                 await Task.Delay(250);
                 try
@@ -115,8 +131,8 @@ public partial class MainWindow : Window
             }
 
             AgentStatusText.Text = ownedAgentProcess.HasExited
-                ? $"Agente encerrou durante a inicialização (código {ownedAgentProcess.ExitCode})."
-                : "Agente iniciado, mas o canal local ainda não respondeu.";
+                ? $"Agente encerrou durante a inicialização (código {ownedAgentProcess.ExitCode}). Consulte Logs\\agent-ipc.log."
+                : "Agente iniciado, mas o canal local ainda não respondeu após 5 segundos. Consulte Logs\\agent-ipc.log.";
         }
         catch (Exception ex)
         {
@@ -137,14 +153,16 @@ public partial class MainWindow : Window
                 ? Color.FromRgb(77, 211, 164)
                 : Color.FromRgb(245, 184, 90));
         }
-        catch (TimeoutException)
+        catch (TimeoutException ex)
         {
-            AgentPipeStatusText.Text = "Agente desconectado • tempo esgotado";
+            AgentPipeStatusText.Text = "Agente sem resposta • consulte Logs\\agent-ipc.log";
+            AgentPipeStatusText.ToolTip = ex.Message;
             AgentPipeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException or System.Text.Json.JsonException or InvalidDataException)
         {
-            AgentPipeStatusText.Text = "Agente desconectado • inicie NEXUSAgent --pipe-server";
+            AgentPipeStatusText.Text = "Falha no canal do agente • consulte Logs\\agent-ipc.log";
+            AgentPipeStatusText.ToolTip = ex.Message;
             AgentPipeStatusText.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
         }
     }
