@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     private string selectedModel = string.Empty;
     private InventoryReport? currentReport;
     private string currentPage = "dashboard";
+    private HttpClient? modelManagerHttp;
+    private PortableOllamaModelManager? modelManager;
 
     public MainWindow()
     {
@@ -36,6 +38,7 @@ public partial class MainWindow : Window
         Closed += (_, _) =>
         {
             aiClient?.Dispose();
+            modelManagerHttp?.Dispose();
             portableAiRuntime?.Dispose();
         };
     }
@@ -161,14 +164,14 @@ public partial class MainWindow : Window
         catch { AiStatusText.Text = "IA local: não configurada"; aiClient = null; }
     }
 
-    private void Nav_Click(object sender, RoutedEventArgs e)
+    private async void Nav_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not string page) return;
         currentPage = page;
         DashboardPage.Visibility = page == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ChatPage.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" or "remote" ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", "remote" => "Gerenciador remoto", _ => "NEXUS" };
+        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" or "remote" or "ai-models" ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", "remote" => "Gerenciador remoto", "ai-models" => "Central de modelos de IA", _ => "NEXUS" };
         PlaceholderTitle.Text = PageTitle.Text;
         PlaceholderContent.Children.Clear();
         if (page == "diagnostics") ShowDiagnostics();
@@ -176,6 +179,7 @@ public partial class MainWindow : Window
         else if (page == "reports") ShowReports();
         else if (page == "security") ShowSecurity();
         else if (page == "remote") ShowRemoteIT();
+        else if (page == "ai-models") await ShowAiModelsAsync();
         else if (page == "repairs")
         {
             PlaceholderDescription.Text = "Os planos de reparo tipados e as pré-checagens estão disponíveis no núcleo, mas a execução permanece bloqueada. Esta tela não autoriza alterações.";
@@ -183,6 +187,130 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private async Task ShowAiModelsAsync()
+    {
+        PlaceholderTitle.Text = "Central de modelos de IA";
+        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela NEXUS. Os arquivos são armazenados exclusivamente na pasta Data\\AI\\Models junto à aplicação no SSD externo.";
+        if (!portableRuntimeReady || portableAiRuntime is null)
+        {
+            AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA NEXUS não utilizará uma instalação Ollama encontrada no Windows.");
+            return;
+        }
+
+        var layout = portableAiRuntime.Layout;
+        var modelPath = layout.ModelsDirectory;
+        var driveRoot = Path.GetPathRoot(layout.RootDirectory);
+        var freeSpace = "não identificado";
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(driveRoot))
+            {
+                var drive = new DriveInfo(driveRoot);
+                freeSpace = drive.IsReady ? $"{drive.AvailableFreeSpace / 1073741824d:F1} GB livres na unidade" : "unidade indisponível";
+            }
+        }
+        catch (Exception) { }
+
+        AddInfo("Armazenamento portátil", $"Pasta dos modelos: {modelPath}\\nEspaço disponível: {freeSpace}\\nRuntime: {layout.RuntimeExecutable}");
+        modelManagerHttp?.Dispose();
+        modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(30) };
+        modelManager = new PortableOllamaModelManager(modelManagerHttp);
+
+        var catalog = new StackPanel { Margin = new Thickness(0, 10, 0, 12) };
+        catalog.Children.Add(new TextBlock { Text = "MODELOS SUGERIDOS PARA COMEÇAR", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        var modelInput = new TextBox
+        {
+            Text = "qwen2.5:3b", MaxLength = 128, Width = 360,
+            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)), Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)), BorderThickness = new Thickness(1),
+            Padding = new Thickness(11), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left
+        };
+        foreach (var item in new[] { ("qwen2.5:3b", "Equilíbrio para testes gerais"), ("llama3.2:1b", "Modelo compacto para máquinas mais limitadas"), ("gemma2:2b", "Alternativa compacta para avaliação") })
+        {
+            var option = new Button { Content = $"{item.Item1}   •   {item.Item2}", Style = (Style)FindResource("Nav"), HorizontalContentAlignment = HorizontalAlignment.Left };
+            option.Click += (_, _) => modelInput.Text = item.Item1;
+            catalog.Children.Add(option);
+        }
+        PlaceholderContent.Children.Add(catalog);
+        PlaceholderContent.Children.Add(new TextBlock { Text = "IDENTIFICADOR DO MODELO OLLAMA", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 7) });
+        PlaceholderContent.Children.Add(modelInput);
+
+        var progressBar = new ProgressBar { Height = 9, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 12, 0, 6), Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)), Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)) };
+        var feedback = new TextBlock { Text = "Pronto para consultar os modelos instalados no SSD.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
+        var installed = new ListBox { Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)), Foreground = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)), BorderThickness = new Thickness(1), MaxHeight = 180, Padding = new Thickness(5) };
+        var pullButton = new Button { Content = "Baixar modelo para o SSD", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 12, 8, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), Margin = new Thickness(0, 12, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(pullButton);
+        buttons.Children.Add(refreshButton);
+        PlaceholderContent.Children.Add(buttons);
+        PlaceholderContent.Children.Add(progressBar);
+        PlaceholderContent.Children.Add(feedback);
+        PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS INSTALADOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 8) });
+        PlaceholderContent.Children.Add(installed);
+
+        async Task ReloadModelsAsync()
+        {
+            try
+            {
+                using var client = new OllamaRuntimeClient();
+                var models = await client.GetModelsAsync();
+                installed.Items.Clear();
+                foreach (var model in models)
+                    installed.Items.Add(new ListBoxItem { Content = $"{model.Name}   •   {(model.SizeBytes ?? 0) / 1073741824d:F2} GB", Tag = model.Name, Padding = new Thickness(8) });
+                feedback.Text = models.Count == 0 ? "Nenhum modelo instalado. Escolha uma opção acima para baixar." : $"{models.Count} modelo(s) disponível(is). Selecione um para ativar na conversa.";
+                if (models.Count == 0) return;
+                var selected = models.FirstOrDefault(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)) ?? models[0];
+                selectedModel = selected.Name;
+                installed.SelectedItem = installed.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag as string, selectedModel, StringComparison.OrdinalIgnoreCase));
+                aiClient?.Dispose();
+                aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel });
+                AiStatusText.Text = $"IA portátil: {selectedModel}";
+            }
+            catch (Exception ex) { feedback.Text = $"Falha ao consultar modelos locais: {ex.Message}"; }
+        }
+
+        installed.SelectionChanged += (_, _) =>
+        {
+            if (installed.SelectedItem is not ListBoxItem { Tag: string model }) return;
+            selectedModel = model;
+            aiClient?.Dispose();
+            aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = model });
+            AiStatusText.Text = $"IA portátil: {model}";
+            feedback.Text = $"Modelo ativo na conversa: {model}";
+        };
+        pullButton.Click += async (_, _) =>
+        {
+            var name = modelInput.Text.Trim();
+            if (!PortableOllamaModelManager.IsValidModelName(name))
+            {
+                feedback.Text = "Identificador inválido. Informe um nome de modelo Ollama, não uma URL ou caminho.";
+                return;
+            }
+            if (MessageBox.Show(this, $"Baixar o modelo '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "NEXUS — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+                return;
+            pullButton.IsEnabled = false;
+            progressBar.Value = 0;
+            feedback.Text = "Conectando ao runtime portátil…";
+            try
+            {
+                var progress = new Progress<OllamaPullProgress>(p =>
+                {
+                    if (p.Percent is double percent) progressBar.Value = percent;
+                    feedback.Text = p.Percent is double value ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB" : p.Status;
+                });
+                await modelManager!.PullModelAsync(name, progress);
+                progressBar.Value = 100;
+                feedback.Text = $"Download concluído: {name}. Arquivos armazenados em {modelPath}";
+                await ReloadModelsAsync();
+            }
+            catch (Exception ex) { feedback.Text = $"Falha no download: {ex.Message}"; }
+            finally { pullButton.IsEnabled = true; }
+        };
+        refreshButton.Click += async (_, _) => await ReloadModelsAsync();
+        await ReloadModelsAsync();
+    }
 
     private void ShowRemoteIT()
     {

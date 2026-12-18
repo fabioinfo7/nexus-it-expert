@@ -13,6 +13,7 @@
   <TextBlock Text="WORKSPACE" FontSize="10" Foreground="#71819B" FontWeight="Bold" Margin="12,0,0,9"/>
   <Button Style="{StaticResource Nav}" Content="◈   Visão geral" Tag="dashboard" Click="Nav_Click" Background="#1B2940" Foreground="#62D8F7"/>
   <Button Style="{StaticResource Nav}" Content="✧   NEXUS AI" Tag="chat" Click="Nav_Click"/>
+  <Button Style="{StaticResource Nav}" Content="▧   Modelos de IA" Tag="ai-models" Click="Nav_Click"/>
   <Button Style="{StaticResource Nav}" Content="⌕   Diagnóstico" Tag="diagnostics" Click="Nav_Click"/>
   <Button Style="{StaticResource Nav}" Content="⚙   Reparos e ações" Tag="repairs" Click="Nav_Click"/>
   <Button Style="{StaticResource Nav}" Content="◷   Histórico" Tag="history" Click="Nav_Click"/>
