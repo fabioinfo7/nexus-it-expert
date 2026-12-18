@@ -94,7 +94,7 @@ public sealed class WindowsAiHardwareScanner
 
         if (ram >= 8)
             result.Add(new AiModelRecommendation("qwen2.5:3b", "Equilibrado", "Boa opção inicial para uso geral; desempenho depende da CPU e da memória disponível."));
-        if (ram >= 16 && (vram >= 4 || vram == 0))
+        if (ram >= 16 && vram >= 4)
             result.Add(new AiModelRecommendation("qwen2.5:7b", "Avançado", "Pode funcionar quantizado, com uso de RAM/VRAM e velocidade variáveis; teste antes de definir como padrão."));
         if (ram < 8)
             result[0] = result[0] with { Reason = "Recomendação conservadora: priorize modelos 1B e contexto reduzido." };
