@@ -76,7 +76,7 @@ public sealed class WindowsConfigurationScanner
                     {
                         states[service.ServiceName] = service.Status.ToString();
                     }
-                    catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or System.ServiceProcess.TimeoutException)
+                    catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or TimeoutException)
                     {
                         states[service.ServiceName] = "Unknown";
                     }
