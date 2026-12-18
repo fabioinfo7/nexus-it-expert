@@ -181,6 +181,74 @@ public partial class MainWindow : Window
         PlaceholderContent.Children.Add(new TextBlock { Text = "Nome DNS / NetBIOS do computador", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
         PlaceholderContent.Children.Add(hostInput);
 
+        var registry = new RemoteComputerRegistry();
+        var registeredPanel = new StackPanel { Margin = new Thickness(0, 12, 0, 10) };
+        registeredPanel.Children.Add(new TextBlock { Text = "COMPUTADORES CADASTRADOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        var registeredList = new ListBox
+        {
+            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
+            Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
+            BorderThickness = new Thickness(1),
+            MaxHeight = 150,
+            Padding = new Thickness(5)
+        };
+        void ReloadRegisteredComputers()
+        {
+            registeredList.Items.Clear();
+            foreach (var computer in registry.GetAll())
+            {
+                var latest = new RemoteInventoryHistoryStore().GetLatest(computer.Target);
+                var lastSeen = latest is null ? "Sem inventário salvo" : $"Última coleta: {latest.CollectedAt:dd/MM/yyyy HH:mm}";
+                registeredList.Items.Add(new ListBoxItem
+                {
+                    Content = $"{computer.DisplayName}  •  {computer.Target}  •  {lastSeen}",
+                    Tag = computer.Target,
+                    Padding = new Thickness(8, 6, 8, 6)
+                });
+            }
+            if (registeredList.Items.Count == 0)
+                registeredList.Items.Add(new ListBoxItem { Content = "Nenhum computador cadastrado. Informe um destino e clique em Cadastrar.", IsEnabled = false, Padding = new Thickness(8) });
+        }
+        registeredList.SelectionChanged += (_, _) =>
+        {
+            if (registeredList.SelectedItem is ListBoxItem { Tag: string target })
+                hostInput.Text = target;
+        };
+        var registryButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        var registerButton = new Button { Content = "Cadastrar computador", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 0, 8, 0) };
+        var removeButton = new Button { Content = "Remover cadastro", Style = (Style)FindResource("Primary") };
+        var registryFeedback = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
+        registerButton.Click += (_, _) =>
+        {
+            try
+            {
+                registry.Register(hostInput.Text, hostInput.Text.Trim());
+                registryFeedback.Text = "Computador cadastrado localmente.";
+                registryFeedback.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
+                ReloadRegisteredComputers();
+            }
+            catch (Exception ex)
+            {
+                registryFeedback.Text = $"Não foi possível cadastrar: {ex.Message}";
+                registryFeedback.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            }
+        };
+        removeButton.Click += (_, _) =>
+        {
+            if (registeredList.SelectedItem is not ListBoxItem { Tag: string target }) return;
+            registry.Remove(target);
+            registryFeedback.Text = "Cadastro removido. Os históricos já salvos foram preservados.";
+            ReloadRegisteredComputers();
+        };
+        registryButtons.Children.Add(registerButton);
+        registryButtons.Children.Add(removeButton);
+        registeredPanel.Children.Add(registeredList);
+        registeredPanel.Children.Add(registryButtons);
+        registeredPanel.Children.Add(registryFeedback);
+        ReloadRegisteredComputers();
+        PlaceholderContent.Children.Add(registeredPanel);
+
         var result = new TextBlock
         {
             Text = "Aguardando consulta de conectividade.",
