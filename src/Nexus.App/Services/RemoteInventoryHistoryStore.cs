@@ -30,6 +30,8 @@ public sealed class RemoteInventoryHistoryStore
     public RemoteInventoryResult? GetLatestBefore(string target, DateTimeOffset collectedAt) =>
         GetSnapshots(target).FirstOrDefault(x => x.CollectedAt < collectedAt);
 
+    public IReadOnlyList<RemoteInventoryResult> GetHistory(string target) => GetSnapshots(target);
+
     private IReadOnlyList<RemoteInventoryResult> GetSnapshots(string target)
     {
         var directory = GetTargetDirectory(target);
