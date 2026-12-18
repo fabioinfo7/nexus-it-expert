@@ -7,9 +7,17 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus-dotnet-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-and-test:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Install .NET SDK
@@ -21,4 +29,4 @@ jobs:
       - name: Build
         run: dotnet build Nexus.sln --configuration Release --no-restore
       - name: Test
-        run: dotnet test Nexus.sln --configuration Release --no-build
+        run: dotnet test Nexus.sln --configuration Release --no-build --logger "trx;LogFileName=nexus-tests.trx"
