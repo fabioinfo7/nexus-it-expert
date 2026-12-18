@@ -31,7 +31,7 @@ public sealed class PortableOllamaModelManagerTests
         await manager.PullModelAsync("llama3.2:3b", new InlineProgress<OllamaPullProgress>(updates.Add));
 
         Assert.Equal(HttpMethod.Post, handler.Method);
-        Assert.Equal("api/pull", handler.RequestUri);
+        Assert.Equal("http://127.0.0.1:11434/api/pull", handler.RequestUri);
         Assert.Contains(updates, x => x.Percent == 25);
         Assert.Contains(updates, x => x.Status == "success");
     }
