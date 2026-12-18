@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -14,10 +15,14 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly RemoteComputerStatusStore statuses = new();
     private readonly ListBox computers = new();
     private readonly ListBox snapshots = new();
+    private readonly ComboBox compareWith = new();
     private readonly StackPanel details = new();
     private readonly TextBlock feedback = new();
     private readonly Button check = new() { Content = "Verificar selecionado" };
     private readonly Button collect = new() { Content = "Coletar inventário" };
+    private readonly Button exportHtml = new() { Content = "Exportar HTML" };
+    private readonly Button exportJson = new() { Content = "Exportar JSON" };
+    private readonly Button compare = new() { Content = "Comparar selecionadas" };
 
     private static SolidColorBrush B(string c) => new((Color)ColorConverter.ConvertFromString(c)!);
     private string? Target => (computers.SelectedItem as ListBoxItem)?.Tag as string;
@@ -58,12 +63,20 @@ public sealed class RemoteComputerCenterWindow : Window
         var all = new Button { Content = "Verificar todos" }; StyleAction(all); all.Click += async (_, _) => await CheckAllAsync();
         StyleAction(collect); collect.Click += async (_, _) => await CollectAsync();
         var remove = new Button { Content = "Remover cadastro" }; StyleAction(remove); remove.Click += (_, _) => RemoveSelected();
-        actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(remove); panel.Children.Add(actions);
+        StyleAction(exportHtml); exportHtml.Click += (_, _) => ExportSelected("html");
+        StyleAction(exportJson); exportJson.Click += (_, _) => ExportSelected("json");
+        actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(exportHtml); actions.Children.Add(exportJson); actions.Children.Add(remove); panel.Children.Add(actions);
         feedback.Text = "Selecione uma estação para ver detalhes."; feedback.Foreground = B("#91A0B8"); feedback.TextWrapping = TextWrapping.Wrap; feedback.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(feedback);
         panel.Children.Add(Section("DETALHES DA ESTAÇÃO")); panel.Children.Add(details);
         panel.Children.Add(Section("HISTÓRICO DE INVENTÁRIOS"));
         snapshots.Background = B("#0D1728"); snapshots.Foreground = Brushes.White; snapshots.BorderBrush = B("#25334B"); snapshots.MaxHeight = 160;
-        snapshots.SelectionChanged += (_, _) => CompareSnapshot(); panel.Children.Add(snapshots);
+        snapshots.SelectionChanged += (_, _) => { exportHtml.IsEnabled = snapshots.SelectedItem is ListBoxItem; exportJson.IsEnabled = snapshots.SelectedItem is ListBoxItem; };
+        panel.Children.Add(snapshots);
+        var compareRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        compareWith.MinWidth = 190; compareWith.Background = B("#0D1728"); compareWith.Foreground = Brushes.White; compareWith.BorderBrush = B("#25334B");
+        compare = new Button { Content = "Comparar selecionadas" }; StyleAction(compare); compare.Click += (_, _) => CompareSnapshot();
+        DockPanel.SetDock(compare, Dock.Right); compareRow.Children.Add(compare); compareRow.Children.Add(compareWith); panel.Children.Add(compareRow);
+        exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
         scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
         var foot = new TextBlock { Text = "ONLINE indica somente que a porta TCP 5986 respondeu. Não comprova autenticação, autorização ou disponibilidade do inventário.", Foreground = B("#8192AA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
         Grid.SetRow(foot, 2); root.Children.Add(foot); Content = root;
@@ -146,15 +159,57 @@ public sealed class RemoteComputerCenterWindow : Window
         AddDetail("Domínio", Read(d, "Domain")); AddDetail("RAM (bytes)", Read(d, "TotalPhysicalMemoryBytes"));
         AddDetail("Processadores / discos", $"{Count(d, "Processors")} / {Count(d, "LogicalDisks")}");
         AddDetail("Serviços / programas", $"{Count(d, "Services")} / {Count(d, "InstalledPrograms")}");
-        foreach (var snap in history.GetHistory(t)) snapshots.Items.Add(new ListBoxItem { Tag = snap, Content = snap.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"), Padding = new Thickness(8) });
+        foreach (var snap in history.GetHistory(t))
+        {
+            var label = snap.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss");
+            snapshots.Items.Add(new ListBoxItem { Tag = snap, Content = label, Padding = new Thickness(8) });
+            compareWith.Items.Add(new ComboBoxItem { Tag = snap, Content = label });
+        }
+        if (compareWith.Items.Count > 1) compareWith.SelectedIndex = 1;
     }
 
     private void CompareSnapshot()
     {
-        if (snapshots.SelectedItem is not ListBoxItem { Tag: RemoteInventoryResult selected } || Target is not string t) return;
-        var older = history.GetHistory(t).Where(x => x.CollectedAt < selected.CollectedAt).OrderByDescending(x => x.CollectedAt).FirstOrDefault();
-        if (older is null) { feedback.Text = "Não há coleta anterior a esta seleção."; return; }
-        feedback.Text = RemoteInventoryHistoryStore.BuildComparison(older, selected); feedback.Foreground = B("#C5D5E8");
+        if (snapshots.SelectedItem is not ListBoxItem { Tag: RemoteInventoryResult first } ||
+            compareWith.SelectedItem is not ComboBoxItem { Tag: RemoteInventoryResult second })
+        { feedback.Text = "Selecione duas coletas para comparar."; return; }
+        if (first.CollectedAt == second.CollectedAt)
+        { feedback.Text = "Escolha duas coletas diferentes."; return; }
+        var earlier = first.CollectedAt < second.CollectedAt ? first : second;
+        var later = first.CollectedAt < second.CollectedAt ? second : first;
+        feedback.Text = RemoteInventoryHistoryStore.BuildComparison(earlier, later);
+        feedback.Foreground = B("#C5D5E8");
+    }
+
+    private void ExportSelected(string format)
+    {
+        if (snapshots.SelectedItem is not ListBoxItem { Tag: RemoteInventoryResult selected }) return;
+        var dialog = new SaveFileDialog
+        {
+            Title = "Exportar inventário remoto",
+            Filter = format == "html" ? "Relatório HTML (*.html)|*.html" : "Arquivo JSON (*.json)|*.json",
+            FileName = $"NEXUS-{SafeFileName(selected.Target)}-{selected.CollectedAt:yyyyMMdd-HHmmss}.{format}",
+            AddExtension = true,
+            OverwritePrompt = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var path = RemoteInventoryReportExporter.Export(selected, dialog.FileName, format);
+            feedback.Text = $"Relatório exportado: {path}";
+            feedback.Foreground = B("#4DD3A4");
+        }
+        catch (Exception ex)
+        {
+            feedback.Text = $"Falha ao exportar: {ex.Message}";
+            feedback.Foreground = B("#F5B85A");
+        }
+    }
+
+    private static string SafeFileName(string value)
+    {
+        var invalid = System.IO.Path.GetInvalidFileNameChars();
+        return string.Concat(value.Select(c => invalid.Contains(c) ? '_' : c));
     }
 
     private void AddDetail(string label, string value)
