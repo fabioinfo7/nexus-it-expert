@@ -103,10 +103,10 @@ public sealed class PortableOllamaModelManagerTests
             Method = request.Method;
             RequestUri = request.RequestUri?.ToString();
             RequestBody = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/x-ndjson")
-            });
+            };
         }
     }
 
