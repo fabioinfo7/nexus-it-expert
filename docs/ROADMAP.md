@@ -21,7 +21,7 @@
 - [x] 1.6 — Identidade Windows, auditoria durável e interface de solicitação de autorização (execução ainda bloqueada; CI validado).
 - [ ] 1.7 — Canal IPC local CurrentUserOnly e protocolo de status somente leitura (implementação inicial; CI pendente).
 - [ ] 1.7 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
-- [ ] 1.8 — Gerenciamento remoto autenticado, privilégios mínimos e autorização por operação.
+- [x] 1.8 — Verificação WinRM HTTPS e inventário remoto somente leitura usando identidade Windows atual (CI pendente).\n- [ ] 1.9 — Gerenciamento remoto de serviços/processos e inventário de ativos persistente, ainda read-only.
 - [ ] 1.9 — Empacotamento portátil para SSD externo e configuração adaptativa.
 - [ ] 2.0 — Voz, fala e continuidade multimodal.
 

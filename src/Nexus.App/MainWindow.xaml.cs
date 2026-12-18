@@ -165,8 +165,8 @@ public partial class MainWindow : Window
     private void ShowRemoteIT()
     {
         PlaceholderTitle.Text = "Gerenciador remoto de computadores";
-        PlaceholderDescription.Text = "Adicione um nome DNS ou endereço IP de uma estação que você administra. Nesta fase, a NEXUS apenas resolve o nome e verifica a disponibilidade TCP da porta WinRM HTTPS (5986). Nenhum login, inventário ou comando remoto é executado.";
-        AddInfo("Pré-requisitos para a próxima fase", "WinRM configurado no computador remoto, listener HTTPS na porta 5986, firewall liberando a origem autorizada e autenticação Windows apropriada. A conectividade da porta, isoladamente, não comprova autenticação nem autorização.");
+        PlaceholderDescription.Text = "Informe o nome DNS de uma estação que você administra. A NEXUS verifica a conectividade WinRM HTTPS e pode coletar inventário remoto somente leitura usando sua identidade Windows atual.";
+        AddInfo("Pré-requisitos", "WinRM configurado no computador remoto com listener HTTPS e certificado válido para o nome DNS, porta 5986 liberada e sua conta Windows autorizada. O inventário usa Negotiate com a identidade atual; a NEXUS não solicita nem armazena senhas.");
         var hostInput = new TextBox
         {
             Text = "",
@@ -182,7 +182,7 @@ public partial class MainWindow : Window
         };
         PlaceholderContent.Children.Add(new TextBlock { Text = "Nome do computador ou IP", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
         PlaceholderContent.Children.Add(hostInput);
-        var result = new TextBlock { Text = "Aguardando consulta.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 12) };
+        var result = new TextBlock { Text = "Aguardando consulta de conectividade ou inventário.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 12) };
         var probeButton = new Button
         {
             Content = "Verificar conectividade WinRM HTTPS",
@@ -213,6 +213,62 @@ public partial class MainWindow : Window
             finally { probeButton.IsEnabled = true; }
         };
         PlaceholderContent.Children.Add(probeButton);
+        var inventoryButton = new Button
+        {
+            Content = "Coletar inventário remoto (somente leitura)",
+            Style = (Style)FindResource("Primary"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 6)
+        };
+        var inventoryStatus = new TextBlock
+        {
+            Text = "O inventário remoto usa a identidade Windows da sessão atual.",
+            Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 12, 0, 8)
+        };
+        var inventoryOutput = new TextBox
+        {
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            MinHeight = 180,
+            MaxHeight = 430,
+            Background = new SolidColorBrush(Color.FromRgb(9, 16, 28)),
+            Foreground = new SolidColorBrush(Color.FromRgb(190, 215, 235)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12),
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 11
+        };
+        inventoryButton.Click += async (_, _) =>
+        {
+            inventoryButton.IsEnabled = false;
+            inventoryStatus.Text = "Autenticando e coletando dados do computador remoto…";
+            inventoryOutput.Clear();
+            try
+            {
+                var inventory = await RemoteInventoryClient.CollectAsync(hostInput.Text);
+                inventoryStatus.Text = $"Inventário concluído • {inventory.Target} • {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}";
+                inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
+                inventoryOutput.Text = System.Text.Json.JsonSerializer.Serialize(
+                    inventory.Inventory,
+                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TimeoutException or IOException or System.Text.Json.JsonException)
+            {
+                inventoryStatus.Text = $"Não foi possível coletar o inventário: {ex.Message}";
+                inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            }
+            finally { inventoryButton.IsEnabled = true; }
+        };
+        PlaceholderContent.Children.Add(inventoryButton);
+        PlaceholderContent.Children.Add(inventoryStatus);
+        PlaceholderContent.Children.Add(inventoryOutput);
+
         PlaceholderContent.Children.Add(new Border
         {
             Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),

@@ -93,7 +93,7 @@ public static class RemoteInventoryClient
         }
     }
 
-    internal static string BuildReadOnlyScript(string host)
+    public static string BuildReadOnlyScript(string host)
     {
         var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
         return $$"""

@@ -2,7 +2,7 @@
 
 Assistente portátil de suporte, diagnóstico e administração do Windows. O agente local é executado no computador atendido; o SSD portátil contém a aplicação e seus dados.
 
-## Aplicativo desktop — versão 1.5
+## Aplicativo desktop — versão 1.8
 
 O projeto `Nexus.App` é a interface WPF nativa para Windows. Inicie `NEXUS.exe` para abrir o dashboard. A primeira tela consulta o inventário real do Desktop Agent em modo somente leitura.
 
@@ -11,7 +11,7 @@ O projeto `Nexus.App` é a interface WPF nativa para Windows. Inicie `NEXUS.exe`
 - Diagnóstico detalhado com código, severidade, confiança, evidências e recomendação.
 - Histórico local de até 30 coletas recentes.
 - Exportação de relatórios técnicos em HTML ou JSON por meio de diálogo para escolher o destino.
-- As páginas de reparos continuam em modo informativo; nenhuma operação de alteração do Windows está habilitada.
+- Gerenciador remoto com verificação WinRM HTTPS e inventário remoto somente leitura por PowerShell Remoting, usando a identidade Windows atual e Negotiate sobre HTTPS. Exige nome DNS, listener HTTPS/certificado válido e permissões WinRM no destino. Não solicita nem armazena senhas.\n- As páginas de reparos continuam em modo informativo; nenhuma operação de alteração do Windows está habilitada.
 
 Relatórios podem conter nome do computador, caminhos, dados de eventos e outras informações do ambiente. Revise o conteúdo antes de compartilhar. O histórico é armazenado na pasta `Reports/History` ao lado do aplicativo; use uma pasta com permissão de gravação.
 
