@@ -46,19 +46,13 @@ jobs:
       - name: Publish portable application
         shell: pwsh
         run: |
-          $rid = "win-x64"
-          if ("\${{ github.event_name }}" -eq "workflow_dispatch" -and "\${{ inputs.runtime_identifier }}" -ne "") {
-            $rid = "\${{ inputs.runtime_identifier }}"
-          }
+          $rid = "${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}"
           .\scripts\Publish-Portable.ps1 -RuntimeIdentifier $rid
 
       - name: Create ZIP and SHA-256
         shell: pwsh
         run: |
-          $rid = "win-x64"
-          if ("\${{ github.event_name }}" -eq "workflow_dispatch" -and "\${{ inputs.runtime_identifier }}" -ne "") {
-            $rid = "\${{ inputs.runtime_identifier }}"
-          }
+          $rid = "${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}"
           $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\NEXUS-Portable"
           if (-not (Test-Path (Join-Path $package "NEXUS.exe"))) { throw "NEXUS.exe ausente no pacote." }
           if (-not (Test-Path (Join-Path $package "NEXUSAgent.exe"))) { throw "NEXUSAgent.exe ausente no pacote." }
