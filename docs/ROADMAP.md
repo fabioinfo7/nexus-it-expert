@@ -1,17 +1,21 @@
 # Roadmap
 
-## 0.1 — Agente local de inventário e diagnóstico
+## 0.1 — Agente local de inventário
 - [x] Estrutura inicial do repositório.
 - [x] Agente CLI Windows em modo somente leitura.
 - [x] Inventário básico e relatório JSON.
 - [x] Verificação inicial de espaço livre em discos.
 - [ ] Compilar e executar em Windows 11 real.
-- [ ] Adicionar testes automatizados.
 
-## 0.2 — Diagnóstico aprofundado
+## 0.2 — Diagnóstico aprofundado (em construção)
+- [x] Inventário de definições de serviços do Windows (registro, somente leitura).
+- [x] Scanner de entradas Run/RunOnce do usuário atual e de todos os usuários.
+- [x] Inclusão de serviços e inicialização no relatório JSON.
+- [x] Pipeline de build no GitHub Actions.
 - [ ] Coleta controlada de eventos do Windows.
-- [ ] Verificação de integridade e estado de serviços (somente leitura).
-- [ ] Scanner de inicialização, atualizações e drivers.
+- [ ] Estado real de execução dos serviços via Service Control Manager.
+- [ ] Scanner de atualizações instaladas e drivers.
+- [ ] Testes automatizados e validação em Windows 11 real.
 - [ ] Relatórios com severidade, evidências e nível de confiança.
 
 ## 0.3 — Windows Support & Repair
