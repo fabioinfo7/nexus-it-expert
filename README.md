@@ -4,8 +4,8 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.3.0-dev  
-**Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, programas, drivers, atualizações, tarefas agendadas e eventos recentes.
+**Versão:** 0.4.0-dev  
+**Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, programas, drivers, atualizações, tarefas agendadas, eventos recentes e núcleo inicial de diagnóstico baseado em regras.
 
 ### Recursos implementados no código
 - Identificação do computador, usuário da sessão e versão do Windows.
@@ -18,8 +18,19 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Listagem limitada de tarefas agendadas a partir do cache do Task Scheduler, com caminho, identificador e presença do arquivo de definição.
 - Amostra limitada de avisos e erros dos logs System e Application, dos últimos sete dias (até 75 por log).
 - Diagnóstico inicial de espaço livre em disco.
+- Núcleo de diagnóstico com regras transparentes para erros recorrentes, entradas de inicialização com executável explicitamente identificável ausente, tarefas sem arquivo de definição e drivers reportados como não assinados.
+- Achados incluem código estável, severidade, evidências, recomendação e confiança.
 - Relatório JSON salvo localmente.
 - Build e testes automatizados pelo GitHub Actions em Windows.
+
+### Como interpretar os diagnósticos
+- Um achado é uma hipótese para investigação, não uma prova de causa raiz.
+- Três ou mais eventos Error com o mesmo log, origem e ID geram um alerta de recorrência; isso não significa que sejam a causa do sintoma.
+- Entradas de inicialização só são verificadas quando o caminho do executável é absoluto e pode ser identificado sem ambiguidade.
+- Uma tarefa sem arquivo correspondente pode refletir cache desatualizado.
+- Um driver reportado como não assinado merece revisão, mas não é automaticamente malicioso.
+- Serviços parados não são classificados automaticamente como defeituosos: muitos são acionados sob demanda ou por gatilhos.
+- Confiança expressa a força da regra e da evidência disponível, não uma probabilidade estatística calibrada.
 
 ### Limites importantes
 - A coleta de eventos é limitada a System e Application; não substitui uma análise forense completa.

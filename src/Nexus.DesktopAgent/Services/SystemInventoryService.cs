@@ -19,23 +19,32 @@ public sealed class SystemInventoryService
         var hardwareScanner = new WindowsHardwareInventoryScanner();
         var taskScanner = new ScheduledTaskScanner();
 
+        var startupEntries = configurationScanner.CollectStartupEntries();
+        var services = configurationScanner.CollectServices();
+        var drivers = hardwareScanner.CollectDrivers();
+        var updates = hardwareScanner.CollectInstalledUpdates();
+        var scheduledTasks = taskScanner.Collect();
+        var recentEvents = eventScanner.CollectRecentWarningsAndErrors();
+        var diagnosticFindings = new DiagnosticCore().Analyze(
+            startupEntries, scheduledTasks, drivers, recentEvents);
+
         return new InventoryReport(
             Product: "NEXUS IT EXPERT",
-            Version: "0.3.0-dev",
+            Version: "0.4.0-dev",
             CollectedAt: DateTimeOffset.Now,
             Computer: CollectComputerInfo(),
             OperatingSystem: CollectOperatingSystemInfo(),
             Disks: disks,
             NetworkAdapters: CollectNetworkAdapters(),
             Processes: CollectProcesses(),
-            Services: configurationScanner.CollectServices(),
-            StartupEntries: configurationScanner.CollectStartupEntries(),
+            Services: services,
+            StartupEntries: startupEntries,
             InstalledPrograms: programScanner.Collect(),
-            Drivers: hardwareScanner.CollectDrivers(),
-            InstalledUpdates: hardwareScanner.CollectInstalledUpdates(),
-            ScheduledTasks: taskScanner.Collect(),
-            RecentEvents: eventScanner.CollectRecentWarningsAndErrors(),
-            Findings: findings);
+            Drivers: drivers,
+            InstalledUpdates: updates,
+            ScheduledTasks: scheduledTasks,
+            RecentEvents: recentEvents,
+            Findings: findings.Concat(diagnosticFindings).ToArray());
     }
 
     private static ComputerInfo CollectComputerInfo()
@@ -177,7 +186,9 @@ public sealed class SystemInventoryService
                     "Critical",
                     $"Espaço livre muito baixo em {disk.Name}",
                     $"A unidade possui {disk.FreePercentage}% de espaço disponível.",
-                    "Revise o uso do armazenamento e faça backup antes de remover qualquer arquivo."));
+                    "Revise o uso do armazenamento e faça backup antes de remover qualquer arquivo.",
+                    [$"Unidade: {disk.Name}", $"Espaço livre: {disk.FreePercentage}%"],
+                    "High"));
             }
             else if (disk.FreePercentage < 15)
             {
@@ -186,7 +197,9 @@ public sealed class SystemInventoryService
                     "Warning",
                     $"Pouco espaço livre em {disk.Name}",
                     $"A unidade possui {disk.FreePercentage}% de espaço disponível.",
-                    "Investigue arquivos grandes e considere liberar espaço com segurança."));
+                    "Investigue arquivos grandes e considere liberar espaço com segurança.",
+                    [$"Unidade: {disk.Name}", $"Espaço livre: {disk.FreePercentage}%"],
+                    "High"));
             }
         }
 
@@ -197,7 +210,9 @@ public sealed class SystemInventoryService
                 "Info",
                 "Nenhum alerta de espaço em disco",
                 "As unidades examinadas possuem pelo menos 15% de espaço livre.",
-                "Continue monitorando o armazenamento."));
+                "Continue monitorando o armazenamento.",
+                null,
+                "High"));
         }
 
         return findings;

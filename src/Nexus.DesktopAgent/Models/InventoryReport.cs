@@ -109,4 +109,6 @@ public sealed record DiagnosticFinding(
     string Severity,
     string Title,
     string Details,
-    string Recommendation);
+    string Recommendation,
+    IReadOnlyList<string>? Evidence = null,
+    string Confidence = "Medium");
