@@ -76,7 +76,7 @@ public sealed class ToolRegistryTests
         var result = await registry.ExecuteAsync(new ToolRequest(tool.Definition.Id, doc.RootElement));
 
         Assert.False(result.Success);
-        Assert.Equal("APPROVAL_GATE_NOT_IMPLEMENTED", result.ErrorCode);
+        Assert.Equal("APPROVAL_REQUIRED", result.ErrorCode);
         Assert.Equal(0, tool.ExecutionCount);
         Assert.Single(audit.Entries);
     }

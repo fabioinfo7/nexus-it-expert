@@ -77,7 +77,7 @@ public sealed class ApprovalGateTests
     private static (ApprovalGate Gate, ApprovalScope Scope, ApprovalGrant Grant) CreateApprovedGrant()
     {
         var gate = new ApprovalGate();
-        using var args = JsonDocument.Parse("""{"path":"C:\temp\sample.txt"}""");
+        using var args = JsonDocument.Parse("""{"path":"C:\\temp\\sample.txt"}""");
         var scope = ApprovalScope.Create("delete_file", "PC-01", args.RootElement, "session-A", "operator-A");
         var challenge = gate.CreateChallenge(scope);
         var grant = gate.Approve(challenge.ChallengeId, challenge.ConfirmationCode)!;
