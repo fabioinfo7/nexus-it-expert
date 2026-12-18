@@ -9,6 +9,8 @@ public sealed record InventoryReport(
     IReadOnlyList<DiskInfo> Disks,
     IReadOnlyList<NetworkAdapterInfo> NetworkAdapters,
     IReadOnlyList<ProcessInfo> Processes,
+    IReadOnlyList<ServiceInfo> Services,
+    IReadOnlyList<StartupEntryInfo> StartupEntries,
     IReadOnlyList<DiagnosticFinding> Findings);
 
 public sealed record ComputerInfo(
@@ -43,6 +45,20 @@ public sealed record ProcessInfo(
     int Id,
     string Name,
     long WorkingSetBytes);
+
+public sealed record ServiceInfo(
+    string Name,
+    string? DisplayName,
+    string? ImagePath,
+    string? Account,
+    string StartupType,
+    string RegistryKeyPath);
+
+public sealed record StartupEntryInfo(
+    string Name,
+    string Command,
+    string Scope,
+    string RegistryKeyPath);
 
 public sealed record DiagnosticFinding(
     string Code,
