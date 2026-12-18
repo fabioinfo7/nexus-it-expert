@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Nexus.DesktopAgent.Services.Remote;
 using Microsoft.Win32;
 using Nexus.App.Services;
 using Nexus.DesktopAgent.Models;
@@ -144,14 +145,15 @@ public partial class MainWindow : Window
         currentPage = page;
         DashboardPage.Visibility = page == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ChatPage.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
-        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", _ => "NEXUS" };
+        PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" or "remote" ? Visibility.Visible : Visibility.Collapsed;
+        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", "remote" => "Gerenciador remoto", _ => "NEXUS" };
         PlaceholderTitle.Text = PageTitle.Text;
         PlaceholderContent.Children.Clear();
         if (page == "diagnostics") ShowDiagnostics();
         else if (page == "history") ShowHistory();
         else if (page == "reports") ShowReports();
         else if (page == "security") ShowSecurity();
+        else if (page == "remote") ShowRemoteIT();
         else if (page == "repairs")
         {
             PlaceholderDescription.Text = "Os planos de reparo tipados e as pré-checagens estão disponíveis no núcleo, mas a execução permanece bloqueada. Esta tela não autoriza alterações.";
@@ -159,6 +161,68 @@ public partial class MainWindow : Window
         }
     }
 
+
+    private void ShowRemoteIT()
+    {
+        PlaceholderTitle.Text = "Gerenciador remoto de computadores";
+        PlaceholderDescription.Text = "Adicione um nome DNS ou endereço IP de uma estação que você administra. Nesta fase, a NEXUS apenas resolve o nome e verifica a disponibilidade TCP da porta WinRM HTTPS (5986). Nenhum login, inventário ou comando remoto é executado.";
+        AddInfo("Pré-requisitos para a próxima fase", "WinRM configurado no computador remoto, listener HTTPS na porta 5986, firewall liberando a origem autorizada e autenticação Windows apropriada. A conectividade da porta, isoladamente, não comprova autenticação nem autorização.");
+        var hostInput = new TextBox
+        {
+            Text = "",
+            Width = 420,
+            MaxLength = 253,
+            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
+            Foreground = Brushes.White,
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12),
+            FontSize = 13,
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        PlaceholderContent.Children.Add(new TextBlock { Text = "Nome do computador ou IP", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
+        PlaceholderContent.Children.Add(hostInput);
+        var result = new TextBlock { Text = "Aguardando consulta.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 12) };
+        var probeButton = new Button
+        {
+            Content = "Verificar conectividade WinRM HTTPS",
+            Style = (Style)FindResource("Primary"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 12, 0, 6)
+        };
+        probeButton.Click += async (_, _) =>
+        {
+            probeButton.IsEnabled = false;
+            result.Text = "Consultando DNS e porta TCP 5986…";
+            try
+            {
+                var probe = await RemoteEndpointProbe.CheckAsync(hostInput.Text);
+                result.Text = $"Destino: {probe.Target}\nDNS: {(probe.ResolvedAddresses.Count == 0 ? "não resolvido" : string.Join(", ", probe.ResolvedAddresses))}\nWinRM HTTPS TCP 5986: {(probe.TcpReachable ? "ACESSÍVEL" : "SEM CONEXÃO")}\nDetalhe: {probe.Message}\n\nEsta verificação não autentica no computador e não executa comandos.";
+                result.Foreground = new SolidColorBrush(probe.TcpReachable ? Color.FromRgb(77, 211, 164) : Color.FromRgb(245, 184, 90));
+            }
+            catch (ArgumentException ex)
+            {
+                result.Text = ex.Message;
+                result.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            }
+            catch (Exception ex)
+            {
+                result.Text = $"Falha na verificação: {ex.Message}";
+                result.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            }
+            finally { probeButton.IsEnabled = true; }
+        };
+        PlaceholderContent.Children.Add(probeButton);
+        PlaceholderContent.Children.Add(new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14),
+            Child = result
+        });
+    }
 
     private void ShowSecurity()
     {

@@ -1,0 +1,35 @@
+using Nexus.DesktopAgent.Services.Remote;
+using Xunit;
+
+namespace Nexus.DesktopAgent.Tests;
+
+public sealed class RemoteEndpointProbeTests
+{
+    [Theory]
+    [InlineData("pc-financeiro")]
+    [InlineData("pc01.corp.example")]
+    [InlineData("192.0.2.10")]
+    [InlineData("2001:db8::10")]
+    public void NormalizeAndValidateTarget_AcceptsHostnamesAndIps(string target)
+    {
+        Assert.Equal(target, RemoteEndpointProbe.NormalizeAndValidateTarget(target));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("https://pc01")]
+    [InlineData("pc01/path")]
+    [InlineData("user@pc01")]
+    [InlineData("pc 01")]
+    public void NormalizeAndValidateTarget_RejectsUrlsPathsAndCredentials(string target)
+    {
+        Assert.Throws<ArgumentException>(() => RemoteEndpointProbe.NormalizeAndValidateTarget(target));
+    }
+
+    [Fact]
+    public void WinRmHttpsPort_IsFixedToSecureListenerPort()
+    {
+        Assert.Equal(5986, RemoteEndpointProbe.WinRmHttpsPort);
+    }
+}
