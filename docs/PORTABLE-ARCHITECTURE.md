@@ -28,7 +28,7 @@ NEXUS/
 
 O gerenciador portátil procura exclusivamente `Runtime/Ollama/ollama.exe`, inicia `ollama serve` como processo filho e define `OLLAMA_MODELS` para `Data/AI/Models`. Não procura Ollama no PATH, não adota um servidor externo já aberto na porta 11434 e não instala serviços no Windows. O processo iniciado pela NEXUS é encerrado ao fechar o aplicativo.
 
-A distribuição binária oficial do Ollama e seus arquivos auxiliares devem ser colocados no pacote portátil numa etapa de empacotamento própria. O runtime não é baixado nem instalado por esta entrega.
+A distribuição binária oficial do Ollama e seus arquivos auxiliares ainda precisam ser colocados no pacote portátil numa etapa de empacotamento própria. O runtime não é baixado nem instalado por esta entrega.\n\nO gerenciador de modelos usa somente o endpoint loopback do runtime iniciado pela NEXUS. O download é solicitado por identificador de modelo validado, recebe progresso NDJSON e só considera concluído quando o Ollama envia status `success`. Os arquivos são gravados no diretório `OLLAMA_MODELS` definido pelo runtime; não há download direto para pastas do perfil do usuário.
 
 ## Segurança e limitações
 
