@@ -1,0 +1,52 @@
+namespace Nexus.DesktopAgent.Models;
+
+public sealed record InventoryReport(
+    string Product,
+    string Version,
+    DateTimeOffset CollectedAt,
+    ComputerInfo Computer,
+    OperatingSystemInfo OperatingSystem,
+    IReadOnlyList<DiskInfo> Disks,
+    IReadOnlyList<NetworkAdapterInfo> NetworkAdapters,
+    IReadOnlyList<ProcessInfo> Processes,
+    IReadOnlyList<DiagnosticFinding> Findings);
+
+public sealed record ComputerInfo(
+    string Name,
+    string UserName,
+    string MachineArchitecture,
+    int LogicalProcessors,
+    long UptimeSeconds,
+    string? CpuName,
+    long? TotalPhysicalMemoryBytes);
+
+public sealed record OperatingSystemInfo(
+    string Caption,
+    string Version,
+    string Architecture,
+    string FrameworkDescription);
+
+public sealed record DiskInfo(
+    string Name,
+    string Format,
+    long TotalBytes,
+    long AvailableBytes,
+    double? FreePercentage);
+
+public sealed record NetworkAdapterInfo(
+    string Name,
+    string Description,
+    string Status,
+    string[] Addresses);
+
+public sealed record ProcessInfo(
+    int Id,
+    string Name,
+    long WorkingSetBytes);
+
+public sealed record DiagnosticFinding(
+    string Code,
+    string Severity,
+    string Title,
+    string Details,
+    string Recommendation);
