@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
@@ -35,18 +36,9 @@ public sealed class SecurityAuditStore
 
         var identity = GetCurrentIdentity();
         var entry = new SecurityAuditEntry(
-            Guid.NewGuid().ToString("N"),
-            DateTimeOffset.UtcNow,
-            "AuthorizationRequested",
-            operationId,
-            operationTitle,
-            targetId,
-            identity.DisplayName,
-            identity.Sid,
-            Environment.MachineName,
-            sessionId,
-            impact,
-            "NotApproved_ExecutionBlocked");
+            Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow, "AuthorizationRequested",
+            operationId, operationTitle, targetId, identity.DisplayName, identity.Sid,
+            Environment.MachineName, sessionId, impact, "NotApproved_ExecutionBlocked");
 
         var directory = Path.GetDirectoryName(AuditFilePath)
             ?? throw new InvalidOperationException("Diretório de auditoria inválido.");
@@ -71,15 +63,6 @@ public sealed class SecurityAuditStore
 public sealed record OperatorIdentity(string DisplayName, string? Sid);
 
 public sealed record SecurityAuditEntry(
-    string EventId,
-    DateTimeOffset TimestampUtc,
-    string EventType,
-    string OperationId,
-    string OperationTitle,
-    string TargetId,
-    string ActorDisplayName,
-    string? ActorSid,
-    string ComputerName,
-    string SessionId,
-    string ImpactSummary,
-    string Status);
+    string EventId, DateTimeOffset TimestampUtc, string EventType, string OperationId,
+    string OperationTitle, string TargetId, string ActorDisplayName, string? ActorSid,
+    string ComputerName, string SessionId, string ImpactSummary, string Status);
