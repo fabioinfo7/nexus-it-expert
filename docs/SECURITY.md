@@ -1,7 +1,10 @@
 # Segurança e limites operacionais
 
-## Estado da versão 0.1
-O agente é somente leitura. Ele coleta informações locais e grava um relatório JSON no próprio computador. Não faz chamadas de rede externas.
+## Estado da versão 0.2
+O agente é somente leitura. Coleta inventário local, definições e estado de serviços, entradas de inicialização e uma amostra limitada de avisos/erros dos logs System e Application. Grava o relatório JSON localmente e não faz chamadas de rede externas.
+
+## Dados sensíveis nos relatórios
+Logs do Windows podem incluir nomes de usuário, caminhos, nomes de computadores, identificadores de dispositivos e detalhes de aplicativos. O relatório não deve ser publicado em repositório público nem compartilhado sem revisão. A coleta atual é limitada a 75 eventos por log, dos últimos sete dias, e trunca mensagens longas.
 
 ## Regras obrigatórias para as próximas versões
 - Não executar comandos arbitrários fornecidos pelo modelo.
@@ -23,4 +26,4 @@ Instalar ou remover software, alterar serviços, registro, firewall, drivers, re
 Acesso remoto somente em máquinas autorizadas, com autenticação apropriada (Kerberos em domínio quando possível), privilégios mínimos, transporte protegido e auditoria. Credenciais devem ser inseridas em fluxo seguro fora do chat e nunca enviadas ao modelo.
 
 ## Relatórios
-Relatórios podem conter hostname, nome de usuário, caminhos, processos e detalhes de rede. Não publicar relatórios reais em repositórios públicos nem anexá-los a chamados sem revisar e remover dados sensíveis.
+Relatórios podem conter hostname, nome de usuário, caminhos, processos, serviços, eventos e detalhes de rede. Não publicar relatórios reais em repositórios públicos nem anexá-los a chamados sem revisar e remover dados sensíveis.
