@@ -101,7 +101,7 @@ public sealed class RemoteComputerCenterWindow : Window
     {
         if (Target is not string t) return; check.IsEnabled = false; feedback.Text = $"Verificando {t}…";
         try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#4DD3A4" : "#F5B85A"); }
-        catch (Exception ex) { feedback.Text = ex.Message; feedback.Foreground = B("#F5B85A"); } finally { check.IsEnabled = true; }
+        catch (Exception ex) { statuses.Save(t, false, ex.Message); Reload(t); feedback.Text = ex.Message; feedback.Foreground = B("#F5B85A"); } finally { check.IsEnabled = true; }
     }
 
     private async Task CheckAllAsync()
@@ -128,7 +128,15 @@ public sealed class RemoteComputerCenterWindow : Window
     private void ShowDetails()
     {
         details.Children.Clear(); snapshots.Items.Clear(); if (Target is not string t) return;
-        AddDetail("Computador", t);\n        if (statuses.Get(t) is { } status) { AddDetail("Conectividade TCP 5986", status.TcpReachable ? "Acessível" : "Indisponível"); AddDetail("Última verificação", status.CheckedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")); AddDetail("Resultado", status.Message); }\n        else AddDetail("Conectividade", "Ainda não verificada");\n        var latest = history.GetLatest(t);
+        AddDetail("Computador", t);
+        if (statuses.Get(t) is { } status)
+        {
+            AddDetail("Conectividade TCP 5986", status.TcpReachable ? "Acessível" : "Indisponível");
+            AddDetail("Última verificação", status.CheckedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"));
+            AddDetail("Resultado", status.Message);
+        }
+        else AddDetail("Conectividade", "Ainda não verificada");
+        var latest = history.GetLatest(t);
         if (latest is null) { AddDetail("Inventário", "Nenhuma coleta salva."); return; }
         var d = latest.Inventory;
         AddDetail("Última coleta", latest.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"));
