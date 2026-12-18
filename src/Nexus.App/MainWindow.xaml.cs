@@ -199,6 +199,34 @@ public partial class MainWindow : Window
         if (!portableRuntimeReady || portableAiRuntime is null)
         {
             AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA NEXUS não utilizará uma instalação Ollama encontrada no Windows.");
+            var prepare = new Button { Content = "Preparar runtime oficial no SSD", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 12, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+            var status = new TextBlock { Text = "O download pode ultrapassar 1 GB. O pacote será validado por SHA-256 antes da extração.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) };
+            PlaceholderContent.Children.Add(prepare);
+            PlaceholderContent.Children.Add(status);
+            prepare.Click += async (_, _) =>
+            {
+                if (MessageBox.Show(this, "Baixar o runtime oficial Ollama para o SSD externo? O pacote pode ocupar mais de 1 GB. Nada será instalado no Windows.", "NEXUS — Preparar runtime portátil", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                prepare.IsEnabled = false;
+                using var downloadClient = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+                try
+                {
+                    var reporter = new Progress<OllamaRuntimeDownloadProgress>(p => status.Text = p.Percent is double percent ? $"{p.Stage} • {percent:F1}%" : p.Stage);
+                    var result = await new PortableOllamaRuntimeBootstrapper(downloadClient, AppContext.BaseDirectory).PrepareAsync(reporter);
+                    status.Text = result.Message;
+                    if (result.Success)
+                    {
+                        portableAiRuntime ??= new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
+                        var started = await portableAiRuntime.EnsureStartedAsync();
+                        portableRuntimeReady = started.IsReady;
+                        portableRuntimeMessage = started.Message;
+                        await RefreshAiStatusAsync();
+                        if (portableRuntimeReady) await ShowAiModelsAsync();
+                        else status.Text += " " + started.Message;
+                    }
+                }
+                catch (Exception ex) { status.Text = $"Falha na preparação do runtime: {ex.Message}"; }
+                finally { prepare.IsEnabled = true; }
+            };
             return;
         }
 
