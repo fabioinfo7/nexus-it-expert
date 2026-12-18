@@ -10,11 +10,11 @@
 - [x] 1.8 — WinRM HTTPS e inventário remoto somente leitura.
 - [x] 1.9 — Central de computadores, histórico remoto, status persistente e comparação de snapshots.
 - [x] 1.10–1.12 — Exportação HTML/JSON, comparação de snapshots e testes automatizados (CI validado).
+- [x] 1.13 — Busca, filtros e resumo visual da Central (CI validado).
+- [x] 1.14 — Consulta remota detalhada de serviços e processos, somente leitura (CI validado).
 
 ## Em desenvolvimento
-- [x] 1.13 — Melhorias da Central de computadores: busca, filtros e resumo visual dos ativos (aguardando validação CI).
-- [ ] 1.14 — Consulta remota detalhada de serviços e processos, ainda somente leitura.
-- [ ] 1.15 — Hardening do canal remoto, identidade do agente e auditoria durável.
+- [ ] 1.15 — Auditoria durável das consultas remotas, com identidade do operador, resultado e contagens; sem credenciais ou dados coletados.
 
 ## Futuras fases
 - [ ] Backup e recuperação com manifesto, hashes, retomada e restauração segura.

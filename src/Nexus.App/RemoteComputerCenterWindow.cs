@@ -13,6 +13,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly RemoteComputerRegistry registry = new();
     private readonly RemoteInventoryHistoryStore history = new();
     private readonly RemoteComputerStatusStore statuses = new();
+    private readonly RemoteQueryAuditStore remoteAudit = new();
     private readonly ListBox computers = new();
     private readonly ListBox snapshots = new();
     private readonly ComboBox compareWith = new();
@@ -170,13 +171,27 @@ public sealed class RemoteComputerCenterWindow : Window
         try
         {
             var result = await RemoteSystemDetailsClient.CollectAsync(t);
+            remoteAudit.Record(t, "remote_services_processes_read", true,
+                result.Services.GetArrayLength(), result.Processes.GetArrayLength());
             var window = new RemoteSystemDetailsWindow(t, result) { Owner = this };
             window.ShowDialog();
-            feedback.Text = $"Consulta detalhada concluída para {t}. Nenhuma alteração foi realizada.";
+            feedback.Text = $"Consulta concluída e auditada para {t}. Nenhuma alteração foi realizada.";
             feedback.Foreground = B("#4DD3A4");
         }
         catch (Exception ex)
         {
+            try
+            {
+                remoteAudit.Record(t, "remote_services_processes_read", false,
+                    failureCode: ex is TimeoutException ? "timeout" :
+                        ex is UnauthorizedAccessException ? "access_denied" : "query_failed");
+            }
+            catch (Exception auditError)
+            {
+                feedback.Text = $"Falha na consulta e na gravação da auditoria: {auditError.GetType().Name}.";
+                feedback.Foreground = B("#F5B85A");
+                return;
+            }
             feedback.Text = $"Falha na consulta detalhada: {ex.Message}";
             feedback.Foreground = B("#F5B85A");
         }
