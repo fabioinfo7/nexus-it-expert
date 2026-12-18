@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     private double activeModelPullPercent;
     private string activeModelPullStatus = "Nenhum download em andamento.";
     private bool activeModelPullRunning;
+    private bool inventoryCollectionRunning;
     private Action<OllamaPullProgress>? modelPullUiUpdate;
 
     public MainWindow()
@@ -185,8 +186,12 @@ public partial class MainWindow : Window
     {
         try
         {
+            if (inventoryCollectionRunning) return;
+            inventoryCollectionRunning = true;
             SystemHealth.Text = "COLETANDO…";
-            var report = await Task.Run(() => new SystemInventoryService().Collect());
+            SystemHealth.Foreground = new SolidColorBrush(Color.FromRgb(112, 205, 235));
+            AgentStatusText.Text = "Agente coletando inventário local…";
+            var report = await CollectInventoryFromAgentAsync();
             currentReport = report;
             CpuValue.Text = report.Computer.CpuName ?? "Não identificado";
             CpuDetail.Text = $"{report.Computer.LogicalProcessors} processadores lógicos";
@@ -224,9 +229,66 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             SystemHealth.Text = "FALHA NA COLETA";
-            AgentStatusText.Text = "Agente com erro de leitura";
+            SystemHealth.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            AgentStatusText.Text = $"Falha na coleta: {ex.Message}";
             AddChatMessage($"Não consegui concluir a leitura local: {ex.Message}", false);
         }
+        finally
+        {
+            inventoryCollectionRunning = false;
+        }
+    }
+
+    private async Task<InventoryReport> CollectInventoryFromAgentAsync()
+    {
+        var agentPath = Path.Combine(AppContext.BaseDirectory, "NEXUSAgent.exe");
+        if (!File.Exists(agentPath))
+            throw new FileNotFoundException("NEXUSAgent.exe não foi encontrado ao lado do NEXUS.exe.", agentPath);
+
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = agentPath,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("--inventory-json");
+        if (!process.Start())
+            throw new InvalidOperationException("O Windows não iniciou o processo do agente.");
+
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            try { process.Kill(entireProcessTree: true); } catch { }
+            throw new TimeoutException("A coleta ultrapassou 120 segundos. O processo foi encerrado para evitar espera infinita. Verifique o acesso do Windows a eventos, serviços e tarefas agendadas.");
+        }
+
+        var output = await stdoutTask;
+        var error = await stderrTask;
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(error)
+                ? $"O agente encerrou com código {process.ExitCode}."
+                : $"O agente encerrou com código {process.ExitCode}: {error.Trim()}");
+
+        if (string.IsNullOrWhiteSpace(output))
+            throw new InvalidDataException("O agente terminou sem devolver o inventário.");
+
+        var report = JsonSerializer.Deserialize<InventoryReport>(output, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        });
+        return report ?? throw new InvalidDataException("O agente devolveu um inventário vazio ou inválido.");
     }
 
     private async Task RefreshAiStatusAsync()

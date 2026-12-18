@@ -25,6 +25,7 @@ internal static class Program
         }
         if (args.Length > 0 && args[0] is "--help" or "-h") { PrintHelp(); return 0; }
         if (args.Length > 0 && args[0] == "--pipe-server") return await RunPipeServerAsync();
+        if (args.Length == 1 && args[0] == "--inventory-json") return RunInventoryJson();
         if (args.Length > 0 && args[0] == "--repair-preflight") return RunRepairPreflight(args);
         if (args.Length > 0 && args[0] == "--support-plan") return RunSupportPlan(string.Join(' ', args.Skip(1)).Trim());
         if (args.Length > 0 && args[0] == "--support-evidence") return RunSupportEvidence(string.Join(' ', args.Skip(1)).Trim());
@@ -68,6 +69,21 @@ internal static class Program
             return 0;
         }
         catch (Exception ex) { Console.Error.WriteLine($"Falha ao coletar inventário: {ex.Message}"); return 1; }
+    }
+
+    private static int RunInventoryJson()
+    {
+        try
+        {
+            var report = new SystemInventoryService().Collect();
+            Console.Out.Write(JsonSerializer.Serialize(report, JsonOptions));
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Falha ao coletar inventário: {ex}");
+            return 1;
+        }
     }
 
     private static async Task<int> RunPipeServerAsync()
