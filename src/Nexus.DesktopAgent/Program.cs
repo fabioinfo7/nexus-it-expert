@@ -50,6 +50,7 @@ internal static class Program
             Console.WriteLine($"Processos observados: {report.Processes.Count}");
             Console.WriteLine($"Serviços registrados: {report.Services.Count}");
             Console.WriteLine($"Entradas de inicialização: {report.StartupEntries.Count}");
+            Console.WriteLine($"Programas instalados identificados: {report.InstalledPrograms.Count}");
             Console.WriteLine($"Eventos recentes (avisos/erros): {report.RecentEvents.Count}");
             Console.WriteLine($"Alertas diagnósticos: {report.Findings.Count}");
             Console.WriteLine();
