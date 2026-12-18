@@ -40,11 +40,13 @@ public partial class MainWindow : Window
     private string activeModelPullStatus = "Nenhum download em andamento.";
     private bool activeModelPullRunning;
     private bool inventoryCollectionRunning;
+    private long actionFeedbackSequence;
     private Action<OllamaPullProgress>? modelPullUiUpdate;
 
     public MainWindow()
     {
         InitializeComponent();
+        AddHandler(Button.ClickEvent, new RoutedEventHandler(HandleGlobalButtonClick), true);
         FindingsList.ItemsSource = findings;
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) =>
@@ -55,6 +57,32 @@ public partial class MainWindow : Window
             try { if (ownedAgentProcess is { HasExited: false }) ownedAgentProcess.Kill(entireProcessTree: true); } catch { }
             ownedAgentProcess?.Dispose();
         };
+    }
+
+    private async void HandleGlobalButtonClick(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button button) return;
+        var label = button.Content switch
+        {
+            string value => value,
+            TextBlock text => text.Text,
+            _ => button.ToolTip?.ToString() ?? button.Name
+        };
+        label = string.IsNullOrWhiteSpace(label) ? "Ação" : label.Trim();
+        var sequence = Interlocked.Increment(ref actionFeedbackSequence);
+        ActionFeedbackText.Text = $"Clique recebido • {label}";
+        ActionFeedbackPanel.Visibility = Visibility.Visible;
+        ActionFeedbackProgress.IsIndeterminate = true;
+        ActionFeedbackProgress.Value = 0;
+
+        await Task.Delay(650);
+        if (sequence != actionFeedbackSequence) return;
+        ActionFeedbackProgress.IsIndeterminate = false;
+        ActionFeedbackProgress.Value = 100;
+        ActionFeedbackText.Text = $"Ação acionada • {label}";
+        await Task.Delay(1700);
+        if (sequence == actionFeedbackSequence)
+            ActionFeedbackPanel.Visibility = Visibility.Collapsed;
     }
 
     private async Task InitializeAsync()
