@@ -72,7 +72,7 @@ public sealed class SupportEvidenceCollector(SystemInventoryService inventorySer
         Item("operating-system", "Versão e arquitetura do Windows",
             [$"{r.OperatingSystem.Caption}; versão {r.OperatingSystem.Version}; {r.OperatingSystem.Architecture}"]),
         Item("memory", "Memória física total",
-            [r.Computer.TotalPhysicalMemoryBytes is long bytes ? $"{bytes / 1024d / 1024d / 1024d:F1} GiB" : "Não disponível"]),
+            [r.Computer.TotalPhysicalMemoryBytes is ulong bytes ? $"{bytes / 1024d / 1024d / 1024d:F1} GiB" : "Não disponível"]),
         Item("disks", "Espaço livre por unidade",
             r.Disks.Select(x => $"{x.Name}: {FormatBytes(x.AvailableBytes)} livres de {FormatBytes(x.TotalBytes)} ({x.FreePercentage?.ToString("F1") ?? "n/d"}%)").ToArray()),
         Item("top-processes", "Até dez processos com maior memória de trabalho",
