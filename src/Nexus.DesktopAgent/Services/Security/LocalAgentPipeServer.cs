@@ -20,10 +20,14 @@ public sealed class LocalAgentPipeServer
         try
         {
             using var document = JsonDocument.Parse(line, new JsonDocumentOptions { MaxDepth = 4 });
-            var properties = document.RootElement.EnumerateObject().ToArray();
-            if (document.RootElement.ValueKind != JsonValueKind.Object || properties.Length != 1 ||
-                properties[0].Name != "command" || properties[0].Value.ValueKind != JsonValueKind.String ||
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return false;
+
+            var properties = root.EnumerateObject().ToArray();
+            if (properties.Length != 1 || properties[0].Name != "command" ||
+                properties[0].Value.ValueKind != JsonValueKind.String ||
                 properties[0].Value.GetString() != "status") return false;
+
             request = new AgentPipeRequest("status");
             return true;
         }
