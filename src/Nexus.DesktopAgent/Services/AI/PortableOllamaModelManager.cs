@@ -52,7 +52,7 @@ public sealed class PortableOllamaModelManager
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "api/pull")
         {
-            Content = JsonContent.Create(new PullRequest(modelName, false))
+            Content = JsonContent.Create(new PullRequest(modelName, true))
         };
         using var response = await _http.SendAsync(
             request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);

@@ -32,6 +32,7 @@ public sealed class PortableOllamaModelManagerTests
 
         Assert.Equal(HttpMethod.Post, handler.Method);
         Assert.Equal("http://127.0.0.1:11434/api/pull", handler.RequestUri);
+        Assert.Contains("\\"stream\\":true", handler.RequestBody);
         Assert.Contains(updates, x => x.Percent == 25);
         Assert.Contains(updates, x => x.Status == "success");
     }
@@ -95,11 +96,13 @@ public sealed class PortableOllamaModelManagerTests
     {
         public HttpMethod? Method { get; private set; }
         public string? RequestUri { get; private set; }
+        public string RequestBody { get; private set; } = string.Empty;
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Method = request.Method;
             RequestUri = request.RequestUri?.ToString();
+            RequestBody = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/x-ndjson")

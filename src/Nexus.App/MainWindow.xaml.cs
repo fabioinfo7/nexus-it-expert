@@ -457,7 +457,15 @@ public partial class MainWindow : Window
         PlaceholderContent.Children.Add(feedback);
         PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS INSTALADOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 8) });
         PlaceholderContent.Children.Add(installed);
-        modelPullUiUpdate = p => { if (p.Percent is double percent) progressBar.Value = percent; feedback.Text = $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}"; };
+        modelPullUiUpdate = p =>
+        {
+            if (p.Percent is double percent) progressBar.Value = percent;
+            feedback.Text = activeModelPullRunning
+                ? $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}"
+                : activeModelPullStatus;
+            pullButton.IsEnabled = !activeModelPullRunning;
+            pullButton.Content = activeModelPullRunning ? "Download em andamento…" : "Baixar modelo para o SSD";
+        };
 
         async Task ReloadModelsAsync()
         {
@@ -507,7 +515,6 @@ public partial class MainWindow : Window
             activeModelPullName = name;
             activeModelPullPercent = 0;
             activeModelPullStatus = "Conectando ao runtime portátil…";
-            activeModelPullRunning = true;
             progressBar.Value = 0;
             feedback.Text = activeModelPullStatus;
             pullButton.IsEnabled = false;
@@ -525,6 +532,24 @@ public partial class MainWindow : Window
         };
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
         await ReloadModelsAsync();
+
+        // Rebuild the view from the app-level download state whenever the user
+        // returns to this page. The transfer itself is not owned by these controls.
+        if (activeModelPullRunning)
+        {
+            modelInput.Text = activeModelPullName;
+            progressBar.Value = activeModelPullPercent;
+            feedback.Text = $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}";
+            pullButton.IsEnabled = false;
+            pullButton.Content = "Download em andamento…";
+        }
+        else
+        {
+            progressBar.Value = activeModelPullPercent;
+            feedback.Text = activeModelPullStatus;
+            pullButton.IsEnabled = true;
+            pullButton.Content = "Baixar modelo para o SSD";
+        }
     }
 
     private string ModelDownloadStatePath => Path.Combine(AppContext.BaseDirectory, "Data", "AI", "download-state.json");
