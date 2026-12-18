@@ -15,6 +15,13 @@ public sealed record PortableOllamaStartResult(
     bool StartedByNexus,
     string Message);
 
+public sealed record PortableOllamaInstallationInfo(
+    bool Exists,
+    bool IsValid,
+    string Version,
+    long ExecutableSizeBytes,
+    string Message);
+
 /// <summary>
 /// Starts only an Ollama executable bundled beside NEXUS. It never searches PATH,
 /// reads a system installation, or writes models outside the portable data folder.
@@ -40,6 +47,60 @@ public sealed class PortableOllamaRuntimeManager : IDisposable
     }
 
     public PortableOllamaLayout Layout => _layout;
+
+    /// <summary>Inspects only the executable stored beside NEXUS; it never invokes PATH or a system install.</summary>
+    public async Task<PortableOllamaInstallationInfo> InspectInstallationAsync(
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!File.Exists(_layout.RuntimeExecutable))
+            return new(false, false, "", 0, "Runtime portátil ausente no SSD.");
+
+        var size = new FileInfo(_layout.RuntimeExecutable).Length;
+        if (size < 1024 * 1024)
+            return new(true, false, "", size, "O executável portátil está incompleto ou tem tamanho inválido.");
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = _layout.RuntimeExecutable,
+                Arguments = "--version",
+                WorkingDirectory = Path.GetDirectoryName(_layout.RuntimeExecutable)!,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            }
+        };
+
+        try
+        {
+            if (!process.Start())
+                return new(true, false, "", size, "Não foi possível consultar a versão do runtime portátil.");
+            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
+            await process.WaitForExitAsync(timeout.Token);
+            var output = (await stdout).Trim();
+            if (output.Length == 0) output = (await stderr).Trim();
+            if (process.ExitCode != 0 || output.Length == 0)
+                return new(true, false, "", size, "O executável não confirmou uma versão válida.");
+            return new(true, true, output, size, $"Runtime portátil válido: {output}.");
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            return new(true, false, "", size, "A verificação de versão excedeu 8 segundos.");
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
+        {
+            return new(true, false, "", size, $"Falha ao validar o executável portátil: {ex.Message}");
+        }
+    }
+
+    public void Stop() => StopOwnedProcess();
 
     public async Task<PortableOllamaStartResult> EnsureStartedAsync(
         CancellationToken cancellationToken = default)
@@ -99,11 +160,18 @@ public sealed class PortableOllamaRuntimeManager : IDisposable
 
         using var readiness = new HttpClient { Timeout = TimeSpan.FromMilliseconds(900) };
         var deadline = DateTime.UtcNow.AddSeconds(25);
+        try
+        {
         while (DateTime.UtcNow < deadline)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (_process.HasExited)
-                return new(false, false, "O runtime portátil encerrou durante a inicialização. Verifique os arquivos distribuídos no SSD.");
+            {
+                var exitCode = _process.ExitCode;
+                _process.Dispose();
+                _process = null;
+                return new(false, false, $"O runtime portátil encerrou durante a inicialização (código {exitCode}). Verifique os arquivos no SSD.");
+            }
 
             try
             {
@@ -119,6 +187,12 @@ public sealed class PortableOllamaRuntimeManager : IDisposable
 
         StopOwnedProcess();
         return new(false, false, "O runtime portátil não respondeu dentro de 25 segundos.");
+        }
+        catch (OperationCanceledException)
+        {
+            StopOwnedProcess();
+            throw;
+        }
     }
 
     public void Dispose()
