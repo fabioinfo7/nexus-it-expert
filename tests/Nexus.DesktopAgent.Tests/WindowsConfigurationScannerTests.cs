@@ -1,0 +1,42 @@
+using Nexus.DesktopAgent.Services;
+
+namespace Nexus.DesktopAgent.Tests;
+
+public sealed class WindowsConfigurationScannerTests
+{
+    [Fact]
+    public void CollectServices_ReturnsEntriesInStableNameOrder()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var services = new WindowsConfigurationScanner().CollectServices();
+
+        Assert.NotNull(services);
+        Assert.Equal(
+            services.Select(x => x.Name).OrderBy(x => x, StringComparer.OrdinalIgnoreCase),
+            services.Select(x => x.Name));
+        Assert.All(services, service =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(service.Name));
+            Assert.False(string.IsNullOrWhiteSpace(service.StartupType));
+        });
+    }
+
+    [Fact]
+    public void CollectStartupEntries_ReturnsOnlyDescriptiveData()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var entries = new WindowsConfigurationScanner().CollectStartupEntries();
+
+        Assert.NotNull(entries);
+        Assert.All(entries, entry =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.Name));
+            Assert.False(string.IsNullOrWhiteSpace(entry.Command));
+            Assert.False(string.IsNullOrWhiteSpace(entry.Scope));
+        });
+    }
+}
