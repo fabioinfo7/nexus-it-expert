@@ -144,7 +144,8 @@ public partial class MainWindow : Window
             aiClient?.Dispose();
             aiClient = null;
             selectedModel = string.Empty;
-            AiStatusText.Text = portableRuntimeMessage;
+            AiStatusText.Text = "IA não preparada • abra Modelos de IA";
+            ChatModelStatusText.Text = "IA local ainda não preparada. Prepare o runtime e baixe um modelo na Central de modelos de IA.";
             return;
         }
         try
@@ -154,7 +155,8 @@ public partial class MainWindow : Window
             var status = await probe.CheckAvailabilityAsync();
             if (!status.IsAvailable)
             {
-                AiStatusText.Text = portableRuntimeMessage;
+                AiStatusText.Text = "Runtime portátil indisponível • abra Modelos de IA";
+                ChatModelStatusText.Text = "Não foi possível iniciar o runtime portátil. Abra Modelos de IA para verificar e preparar novamente.";
                 aiClient = null;
                 selectedModel = string.Empty;
                 return;
@@ -163,9 +165,17 @@ public partial class MainWindow : Window
             aiClient = selectedModel.Length > 0 ? new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile) : null;
             AiStatusText.Text = selectedModel.Length > 0
                 ? $"IA portátil: {selectedModel}"
-                : "Runtime portátil ativo • aguardando modelo no SSD";
+                : "Runtime ativo • aguardando modelo";
+            ChatModelStatusText.Text = selectedModel.Length > 0
+                ? $"Modelo local pronto: {selectedModel}"
+                : "Runtime pronto, mas nenhum modelo foi baixado. Abra Modelos de IA para escolher e baixar um.";
         }
-        catch { AiStatusText.Text = "IA local: não configurada"; aiClient = null; }
+        catch (Exception ex)
+        {
+            AiStatusText.Text = "IA local: falha na verificação";
+            ChatModelStatusText.Text = $"Não foi possível verificar a IA local: {ex.Message}";
+            aiClient = null;
+        }
     }
 
     private async void Nav_Click(object sender, RoutedEventArgs e)
@@ -899,6 +909,18 @@ public partial class MainWindow : Window
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
+    private async void OpenAiModels_Click(object sender, RoutedEventArgs e)
+    {
+        currentPage = "ai-models";
+        DashboardPage.Visibility = Visibility.Collapsed;
+        ChatPage.Visibility = Visibility.Collapsed;
+        PlaceholderPage.Visibility = Visibility.Visible;
+        PageTitle.Text = "Central de modelos de IA";
+        PlaceholderTitle.Text = PageTitle.Text;
+        PlaceholderContent.Children.Clear();
+        await ShowAiModelsAsync();
+    }
+
     private async void ChatInput_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None)
@@ -916,7 +938,7 @@ public partial class MainWindow : Window
         AddChatMessage(prompt, true);
         if (aiClient is null || string.IsNullOrWhiteSpace(selectedModel))
         {
-            AddChatMessage("A IA portátil ainda não está pronta. O runtime e os modelos devem ficar na pasta da NEXUS no SSD externo; nenhuma instalação no Windows será solicitada. Consulte o status da IA e conclua a preparação do pacote portátil.", false);
+            AddChatMessage("Ainda não consigo responder porque a IA local não está preparada. Clique em “Preparar IA local” acima para abrir a Central de modelos. Primeiro prepare o runtime portátil e depois baixe um modelo. Tudo ficará na pasta da NEXUS; nada será instalado no Windows.", false);
             return;
         }
         try
