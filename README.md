@@ -12,6 +12,7 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Inventário de CPU, memória física, discos, interfaces de rede e processos.
 - Leitura das definições de serviços registradas no Windows e estado real consultado pelo Service Control Manager.
 - Leitura das entradas Run/RunOnce do usuário atual e de todos os usuários.
+- Inventário de programas registrados no Windows (HKLM/HKCU, visões 32/64 bits), sem executar comandos de instalação ou remoção.
 - Amostra limitada de avisos e erros dos logs System e Application, dos últimos sete dias (até 75 por log).
 - Diagnóstico inicial de espaço livre em disco.
 - Relatório JSON salvo localmente.
@@ -21,7 +22,7 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - A coleta de eventos é limitada a System e Application; não substitui uma análise forense completa.
 - Eventos podem conter nomes de usuário, caminhos, nomes de dispositivos e outros dados sensíveis. O relatório permanece local e deve ser protegido.
 - Entradas de inicialização são apenas listadas. O NEXUS nunca executa os comandos encontrados.
-- Atualizações instaladas e drivers ainda não foram inventariados.
+- Atualizações instaladas, drivers e tarefas agendadas ainda não foram inventariados. Programas portáteis ou aplicativos que não registram a desinstalação no Registro podem não aparecer.
 - A compilação automatizada no GitHub não substitui a validação no seu Windows 11 real.
 
 ## Segurança e privacidade
