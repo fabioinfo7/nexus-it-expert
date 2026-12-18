@@ -15,11 +15,14 @@
 
 ## Em desenvolvimento
 - [x] 1.15 — Auditoria durável das consultas remotas, com identidade do operador, resultado e contagens; sem credenciais ou dados coletados (CI validado).
-- [ ] 1.16 — Interface tabular de serviços/processos, pesquisa, filtros e indicadores de recursos (somente leitura).
+- [x] 1.16 — Interface tabular de serviços/processos, pesquisa, filtros e indicadores de recursos (CI validado).
+
+## Em desenvolvimento — arquitetura portátil
+- [x] 1.17 — Gerenciador inicial do runtime Ollama portátil: procura apenas o executável dentro do SSD, direciona modelos para Data/AI/Models, inicia e encerra o processo próprio, sem instalar ou adotar runtime do Windows (CI pendente).
 
 ## Futuras fases
 - [ ] Backup e recuperação com manifesto, hashes, retomada e restauração segura.
-- [ ] Empacotamento portátil para SSD externo e configuração adaptativa.
+- [ ] Empacotamento/atualização portátil e verificada do Ollama, download retomável de modelos, configuração adaptativa por CPU/RAM/GPU e publicação self-contained.
 - [ ] Voz, fala e continuidade multimodal.
 
 ## Regras permanentes

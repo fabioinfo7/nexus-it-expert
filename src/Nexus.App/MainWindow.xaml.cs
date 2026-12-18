@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly SecurityAuditStore securityAudit = new();
     private readonly string sessionId = Guid.NewGuid().ToString("N");
     private OllamaRuntimeClient? aiClient;
+    private PortableOllamaRuntimeManager? portableAiRuntime;
+    private string portableRuntimeMessage = "IA portátil ainda não inicializada.";
     private string selectedModel = string.Empty;
     private InventoryReport? currentReport;
     private string currentPage = "dashboard";
@@ -30,6 +32,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         FindingsList.ItemsSource = findings;
         Loaded += async (_, _) => await InitializeAsync();
+        Closed += (_, _) =>
+        {
+            aiClient?.Dispose();
+            portableAiRuntime?.Dispose();
+        };
     }
 
     private async Task InitializeAsync()
@@ -37,6 +44,9 @@ public partial class MainWindow : Window
         AgentStatusText.Text = "Inventário local";
         await RefreshAgentPipeStatusAsync();
         await RefreshInventoryAsync();
+        portableAiRuntime = new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
+        var portableStart = await portableAiRuntime.EnsureStartedAsync();
+        portableRuntimeMessage = portableStart.Message;
         await RefreshAiStatusAsync();
     }
 
@@ -127,14 +137,16 @@ public partial class MainWindow : Window
             var status = await probe.CheckAvailabilityAsync();
             if (!status.IsAvailable)
             {
-                AiStatusText.Text = "IA local: Ollama indisponível";
+                AiStatusText.Text = portableRuntimeMessage;
                 aiClient = null;
                 selectedModel = string.Empty;
                 return;
             }
             selectedModel = status.Models.FirstOrDefault()?.Name ?? string.Empty;
             aiClient = selectedModel.Length > 0 ? new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }) : null;
-            AiStatusText.Text = selectedModel.Length > 0 ? $"IA local: {selectedModel}" : "IA local: sem modelo instalado";
+            AiStatusText.Text = selectedModel.Length > 0
+                ? $"IA portátil: {selectedModel}"
+                : "Runtime portátil ativo • aguardando modelo no SSD";
         }
         catch { AiStatusText.Text = "IA local: não configurada"; aiClient = null; }
     }
@@ -724,7 +736,7 @@ public partial class MainWindow : Window
         AddChatMessage(prompt, true);
         if (aiClient is null || string.IsNullOrWhiteSpace(selectedModel))
         {
-            AddChatMessage("A IA local ainda não está disponível. Instale e inicie o Ollama e baixe um modelo compatível. O dashboard e o inventário local continuam disponíveis.", false);
+            AddChatMessage("A IA portátil ainda não está pronta. O runtime e os modelos devem ficar na pasta da NEXUS no SSD externo; nenhuma instalação no Windows será solicitada. Consulte o status da IA e conclua a preparação do pacote portátil.", false);
             return;
         }
         try
