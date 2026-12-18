@@ -1318,7 +1318,7 @@ public partial class MainWindow : Window
             "diagnostico do pc", "analisar meu computador", "analise meu computador",
             "analisar meu pc", "analise meu pc", "como está meu computador", "como esta meu computador",
             "como está meu pc", "como esta meu pc", "desempenho do computador", "desempenho do pc",
-            "estado do computador", "estado do pc", "problemas no meu computador"
+            "estado do computador", "estado do pc", "problemas no meu computador", "essas verificações", "essas verificacoes", "fazer essas verificações", "fazer essas verificacoes", "pode verificar", "verifique meu pc", "checar meu computador", "analise o computador", "analisa o computador"
         ];
         return triggers.Any(x => prompt.Contains(x, StringComparison.OrdinalIgnoreCase));
     }
