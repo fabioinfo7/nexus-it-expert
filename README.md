@@ -1,8 +1,8 @@
-# NEXUS IT EXPERT
+# NEXUS IT EXPERT — versão 1.25.0
 
 Assistente portátil de suporte, diagnóstico e administração do Windows. O agente local é executado no computador atendido; o SSD portátil contém a aplicação e seus dados.
 
-## Aplicativo desktop — versão 1.8
+## Aplicativo desktop — versão 1.25.0
 
 O projeto `Nexus.App` é a interface WPF nativa para Windows. Inicie `NEXUS.exe` para abrir o dashboard. A primeira tela consulta o inventário real do Desktop Agent em modo somente leitura.
 
@@ -39,9 +39,19 @@ Relatórios podem conter nome do computador, caminhos, dados de eventos e outras
 
 Nenhum serviço é reiniciado, cache DNS é limpo ou SFC/DISM é executado. Pré-checagem não é autorização.
 
-## IA local
+## IA local portátil
 
-Instale e inicie Ollama separadamente e baixe um modelo compatível. A NEXUS detecta os modelos locais; nenhum modelo vem embutido no aplicativo. O chat envia ao Ollama local apenas as mensagens da conversa. Inventário e logs não são anexados automaticamente.
+A NEXUS prepara o runtime oficial do Ollama dentro de Runtime/Ollama ao lado do executável, após confirmação do usuário. O pacote é obtido da release oficial, validado pelo digest SHA-256 publicado pelo GitHub, extraído em staging e testado com ollama.exe --version antes da substituição. Bibliotecas e diretórios auxiliares são preservados. Os modelos ficam em Data/AI/Models, sem depender de uma instalação Ollama no Windows ou de caminhos do perfil do usuário.
+
+O runtime é iniciado pela NEXUS em loopback (127.0.0.1) e associado a um Windows Job Object com KILL_ON_JOB_CLOSE, para encerrar o runtime e seus processos associados quando a aplicação fechar inesperadamente. A NEXUS não adota um serviço Ollama externo já ativo na porta 11434. O primeiro download do runtime e dos modelos exige internet e espaço livre no SSD. O modelo não vem embutido no pacote.
+
+O chat envia ao Ollama local apenas as mensagens da conversa. Inventário e logs não são anexados automaticamente.
+
+## Publicação portátil
+
+Em um computador Windows com .NET 10 SDK, execute scripts/Publish-Portable.ps1. O script publica a interface WPF e o agente como aplicações self-contained para Windows x64, sem exigir que o computador de destino tenha o .NET Desktop Runtime instalado. A pasta gerada inclui a estrutura Runtime/Ollama, Data/AI/Models e Reports; o runtime Ollama e os modelos são baixados depois pela própria NEXUS.
+
+A publicação não instala serviços, drivers ou componentes permanentes no Windows. A execução portátil ainda usa os recursos de CPU, RAM e GPU do computador host.
 
 ## Build
 
