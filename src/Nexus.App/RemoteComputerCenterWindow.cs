@@ -11,6 +11,7 @@ public sealed class RemoteComputerCenterWindow : Window
 {
     private readonly RemoteComputerRegistry registry = new();
     private readonly RemoteInventoryHistoryStore history = new();
+    private readonly RemoteComputerStatusStore statuses = new();
     private readonly ListBox computers = new();
     private readonly ListBox snapshots = new();
     private readonly StackPanel details = new();
@@ -77,12 +78,14 @@ public sealed class RemoteComputerCenterWindow : Window
         foreach (var c in registry.GetAll())
         {
             var last = history.GetLatest(c.Target);
-            computers.Items.Add(new ListBoxItem { Tag = c.Target, Padding = new Thickness(10), Content = $"{c.DisplayName}\n{c.Target}\n{(last is null ? "Sem inventário salvo" : $"Última coleta: {last.CollectedAt.ToLocalTime():dd/MM HH:mm}")}" });
+            computers.Items.Add(new ListBoxItem { Tag = c.Target, Padding = new Thickness(10), Content = $"{c.DisplayName}\n{c.Target}\n{StatusLabel(c.Target)}\n{(last is null ? "Sem inventário salvo" : $"Última coleta: {last.CollectedAt.ToLocalTime():dd/MM HH:mm}")}" });
         }
         if (target is not null) computers.SelectedItem = computers.Items.OfType<ListBoxItem>().FirstOrDefault(x => Equals(x.Tag, target));
         if (computers.SelectedIndex < 0 && computers.Items.Count > 0) computers.SelectedIndex = 0;
         if (computers.Items.Count == 0) feedback.Text = "Nenhum computador cadastrado. Use Cadastrar computador para começar.";
     }
+
+    private string StatusLabel(string target) => statuses.Get(target) is { } s ? $"{(s.TcpReachable ? "ONLINE" : "INDISPONÍVEL")} • {s.CheckedAt.ToLocalTime():dd/MM HH:mm}" : "Status ainda não verificado";
 
     private void AddComputer(object sender, RoutedEventArgs e)
     {
@@ -97,14 +100,14 @@ public sealed class RemoteComputerCenterWindow : Window
     private async Task CheckSelectedAsync()
     {
         if (Target is not string t) return; check.IsEnabled = false; feedback.Text = $"Verificando {t}…";
-        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#4DD3A4" : "#F5B85A"); }
+        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#4DD3A4" : "#F5B85A"); }
         catch (Exception ex) { feedback.Text = ex.Message; feedback.Foreground = B("#F5B85A"); } finally { check.IsEnabled = true; }
     }
 
     private async Task CheckAllAsync()
     {
         var items = registry.GetAll(); check.IsEnabled = false; var up = 0; var down = 0;
-        foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { if ((await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4))).TcpReachable) up++; else down++; } catch { down++; } }
+        foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { var probe = await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4)); statuses.Save(c.Target, probe.TcpReachable, probe.Message); if (probe.TcpReachable) up++; else down++; } catch { down++; } }
         feedback.Text = $"Verificação concluída • {up} com TCP 5986 acessível • {down} indisponível(is)."; check.IsEnabled = true;
     }
 
@@ -125,7 +128,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private void ShowDetails()
     {
         details.Children.Clear(); snapshots.Items.Clear(); if (Target is not string t) return;
-        AddDetail("Computador", t); var latest = history.GetLatest(t);
+        AddDetail("Computador", t);\n        if (statuses.Get(t) is { } status) { AddDetail("Conectividade TCP 5986", status.TcpReachable ? "Acessível" : "Indisponível"); AddDetail("Última verificação", status.CheckedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")); AddDetail("Resultado", status.Message); }\n        else AddDetail("Conectividade", "Ainda não verificada");\n        var latest = history.GetLatest(t);
         if (latest is null) { AddDetail("Inventário", "Nenhuma coleta salva."); return; }
         var d = latest.Inventory;
         AddDetail("Última coleta", latest.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"));
