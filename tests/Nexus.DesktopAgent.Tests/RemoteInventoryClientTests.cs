@@ -21,10 +21,16 @@ public sealed class RemoteInventoryClientTests
         Assert.Contains("Get-CimInstance -ClassName Win32_LogicalDisk", script);
         Assert.Contains("Get-Process", script);
         Assert.Contains("Get-CimInstance -ClassName Win32_Service", script);
+        Assert.Contains("Get-WinEvent -FilterHashtable", script);
+        Assert.Contains("RecentEvents = $recentEvents", script);
+        Assert.Contains("-MaxEvents 75", script);
+        Assert.Contains("AddDays(-7)", script);
         Assert.DoesNotContain("Restart-Service", script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Stop-Process", script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Set-ItemProperty", script, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Remove-Item", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Clear-EventLog", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("wevtutil cl", script, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

@@ -105,6 +105,11 @@ public static class RemoteInventoryClient
                     $network = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder)
                     $services = @(Get-CimInstance -ClassName Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
                     $processes = @(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 50 ProcessName, Id, CPU, WorkingSet64)
+                    $recentEvents = @(foreach ($logName in @('System', 'Application')) {
+                        Get-WinEvent -FilterHashtable @{ LogName = $logName; Level = 1,2,3; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 75 -ErrorAction SilentlyContinue |
+                            Select-Object @{Name='LogName';Expression={$logName}}, TimeCreated, Id, LevelDisplayName, ProviderName,
+                                @{Name='Message';Expression={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min($_.Message.Length, 1800)) } else { '' } }}
+                    })
                     $uninstallPaths = @(
                         'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
                         'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
@@ -135,6 +140,7 @@ public static class RemoteInventoryClient
                         NetworkAdapters = $network
                         Services = $services
                         Processes = $processes
+                        RecentEvents = $recentEvents
                         InstalledPrograms = $software
                     }
                 }

@@ -73,6 +73,7 @@ public sealed class RemoteInventoryHistoryStore
             $"Serviços: {Count(a, "Services")} → {Count(b, "Services")}",
             $"Programas: {Count(a, "InstalledPrograms")} → {Count(b, "InstalledPrograms")}",
             $"Processos: {Count(a, "Processes")} → {Count(b, "Processes")}",
+            $"Eventos críticos/erros/avisos (7 dias): {Count(a, "RecentEvents")} → {Count(b, "RecentEvents")}",
             "Resumo de contagens e campos selecionados; não substitui auditoria detalhada."
         };
         return string.Join(Environment.NewLine, lines);

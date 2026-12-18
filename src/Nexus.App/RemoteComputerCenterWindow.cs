@@ -229,6 +229,20 @@ public sealed class RemoteComputerCenterWindow : Window
         AddDetail("Domínio", Read(d, "Domain")); AddDetail("RAM (bytes)", Read(d, "TotalPhysicalMemoryBytes"));
         AddDetail("Processadores / discos", $"{Count(d, "Processors")} / {Count(d, "LogicalDisks")}");
         AddDetail("Serviços / programas", $"{Count(d, "Services")} / {Count(d, "InstalledPrograms")}");
+        AddDetail("Eventos críticos, erros e avisos (7 dias)", Count(d, "RecentEvents").ToString("N0"));
+        if (d.TryGetProperty("RecentEvents", out var recentEvents) && recentEvents.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in recentEvents.EnumerateArray().Take(5))
+            {
+                var timestamp = item.TryGetProperty("TimeCreated", out var time) ? time.ToString() : "Data desconhecida";
+                var provider = item.TryGetProperty("ProviderName", out var source) ? source.ToString() : "Origem desconhecida";
+                var eventId = item.TryGetProperty("Id", out var id) ? id.ToString() : "—";
+                var level = item.TryGetProperty("LevelDisplayName", out var severity) ? severity.ToString() : "Nível desconhecido";
+                var message = item.TryGetProperty("Message", out var body) ? body.ToString() : string.Empty;
+                if (message.Length > 260) message = message[..260] + "…";
+                AddDetail($"Evento {eventId} • {level} • {provider} • {timestamp}", message);
+            }
+        }
         foreach (var snap in history.GetHistory(t))
         {
             var label = snap.CollectedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss");
