@@ -35,8 +35,8 @@ public sealed class AiTaskOrchestratorTests
     [Fact]
     public async Task RunAsync_BlocksToolsThatNeedApproval()
     {
-        const string response = """{"summary":"Plano","needsClarification":false,"clarifyingQuestion":null,"steps":[{"description":"Ação futura","toolId":"future_change","expectedResult":"Alteração"}],"safetyNote":"Exige autorização."}""";
-        var tool = new FakeTool("future_change", ToolRiskLevel.RequiresApproval);
+        const string response = """{"summary":"Plano","needsClarification":false,"clarifyingQuestion":null,"steps":[{"description":"Coleta que exige autorização nesta configuração","toolId":"collect_local_inventory","expectedResult":"Bloqueada"}],"safetyNote":"Exige autorização."}""";
+        var tool = new FakeTool("collect_local_inventory", ToolRiskLevel.RequiresApproval);
         var result = await CreateOrchestrator(response, tool).RunAsync("Faça a alteração");
 
         Assert.Equal("BLOCKED_BY_POLICY", Assert.Single(result.Executions).Status);
