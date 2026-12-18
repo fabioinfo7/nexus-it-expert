@@ -11,6 +11,7 @@ public sealed record InventoryReport(
     IReadOnlyList<ProcessInfo> Processes,
     IReadOnlyList<ServiceInfo> Services,
     IReadOnlyList<StartupEntryInfo> StartupEntries,
+    IReadOnlyList<EventLogRecordInfo> RecentEvents,
     IReadOnlyList<DiagnosticFinding> Findings);
 
 public sealed record ComputerInfo(
@@ -52,6 +53,7 @@ public sealed record ServiceInfo(
     string? ImagePath,
     string? Account,
     string StartupType,
+    string RuntimeStatus,
     string RegistryKeyPath);
 
 public sealed record StartupEntryInfo(
@@ -59,6 +61,14 @@ public sealed record StartupEntryInfo(
     string Command,
     string Scope,
     string RegistryKeyPath);
+
+public sealed record EventLogRecordInfo(
+    string LogName,
+    DateTimeOffset TimeGenerated,
+    string EntryType,
+    long EventId,
+    string Source,
+    string Message);
 
 public sealed record DiagnosticFinding(
     string Code,
