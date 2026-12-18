@@ -18,7 +18,8 @@ public static class RemoteSystemDetailsClient
     public static async Task<RemoteSystemDetailsResult> CollectAsync(
         string target,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        RemoteConnectionCredential? credential = null)
     {
         var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target);
         var powershell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
@@ -26,13 +27,14 @@ public static class RemoteSystemDetailsClient
         if (!File.Exists(powershell))
             throw new InvalidOperationException("Windows PowerShell 5.1 não foi encontrado.");
 
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(BuildReadOnlyScript(host)));
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(BuildReadOnlyScript(host, credential is not null)));
         var start = new ProcessStartInfo
         {
             FileName = powershell,
             Arguments = $"-NoLogo -NoProfile -NonInteractive -EncodedCommand {encoded}",
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
+            RedirectStandardInput = credential is not null,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
 
@@ -42,6 +44,8 @@ public static class RemoteSystemDetailsClient
         try
         {
             if (!process.Start()) throw new InvalidOperationException("Não foi possível iniciar o PowerShell.");
+            if (credential is not null) credential.WriteTo(process.StandardInput);
+            if (start.RedirectStandardInput) process.StandardInput.Close();
             var stdoutTask = ReadBoundedAsync(process.StandardOutput, MaxOutputCharacters, deadline.Token);
             var stderrTask = ReadBoundedAsync(process.StandardError, 16_000, deadline.Token);
             await process.WaitForExitAsync(deadline.Token);
@@ -66,7 +70,7 @@ public static class RemoteSystemDetailsClient
         catch { TryKill(process); throw; }
     }
 
-    public static string BuildReadOnlyScript(string target)
+    public static string BuildReadOnlyScript(string target, bool useAlternateCredential = false)
     {
         var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target).Replace("'", "''");
         return """
@@ -74,8 +78,20 @@ public static class RemoteSystemDetailsClient
             $ProgressPreference = 'SilentlyContinue'
             $target = '__NEXUS_TARGET__'
             $session = $null
+            $credential = $null
+            $securePassword = $null
             try {
-                $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
+                if (__NEXUS_USE_CREDENTIAL__) {
+                    $encodedUser = [Console]::In.ReadLine(); $encodedPassword = [Console]::In.ReadLine()
+                    if ([string]::IsNullOrWhiteSpace($encodedUser) -or [string]::IsNullOrWhiteSpace($encodedPassword)) { throw 'Credenciais alternativas não foram recebidas.' }
+                    $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedUser))
+                    $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPassword))
+                    $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
+                    $credential = [PSCredential]::new($user, $securePassword)
+                    $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
+                }
+                if ($credential) { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop }
+                else { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop }
                 $data = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
                     $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop |
                         Select-Object Name, DisplayName, State, StartMode, StartName, ProcessId, ExitCode)
@@ -87,8 +103,11 @@ public static class RemoteSystemDetailsClient
             }
             finally {
                 if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
+                if ($securePassword) { $securePassword.Dispose() }
+                $credential = $null; $securePassword = $null
             }
-            """.Replace("__NEXUS_TARGET__", host, StringComparison.Ordinal);
+            """.Replace("__NEXUS_TARGET__", host, StringComparison.Ordinal)
+              .Replace("__NEXUS_USE_CREDENTIAL__", useAlternateCredential ? "$true" : "$false", StringComparison.Ordinal);
     }
 
     private static async Task<string> ReadBoundedAsync(StreamReader reader, int limit, CancellationToken token)

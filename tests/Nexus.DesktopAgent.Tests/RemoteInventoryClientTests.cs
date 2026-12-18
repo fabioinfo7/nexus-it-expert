@@ -44,6 +44,19 @@ public sealed class RemoteInventoryClientTests
     }
 
     [Fact]
+    public void BuildReadOnlyScript_UsesAlternateCredentialsOnlyThroughStandardInput()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
+        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("-Credential $credential", script); Assert.Contains("ConvertTo-SecureString", script);
+    }
+
+    [Fact]
+    public void BuildReadOnlyScript_DefaultsToCurrentWindowsIdentityWithoutCredentialArgument()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example"); Assert.Contains("$false", script); Assert.DoesNotContain("-Credential $credential", script);
+    }
+
+    [Fact]
     public void BuildReadOnlyScript_RejectsInvalidTarget()
     {
         Assert.Throws<ArgumentException>(() => RemoteInventoryClient.BuildReadOnlyScript("https://host/path"));

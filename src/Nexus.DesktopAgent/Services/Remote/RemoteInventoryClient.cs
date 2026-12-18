@@ -21,7 +21,8 @@ public static class RemoteInventoryClient
     public static async Task<RemoteInventoryResult> CollectAsync(
         string target,
         TimeSpan? timeout = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        RemoteConnectionCredential? credential = null)
     {
         var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target);
         var executable = Path.Combine(
@@ -30,7 +31,7 @@ public static class RemoteInventoryClient
         if (!File.Exists(executable))
             throw new InvalidOperationException("Windows PowerShell 5.1 não foi encontrado neste computador.");
 
-        var script = BuildReadOnlyScript(host);
+        var script = BuildReadOnlyScript(host, credential is not null);
         var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         var start = new ProcessStartInfo
         {
@@ -40,6 +41,7 @@ public static class RemoteInventoryClient
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = credential is not null,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
@@ -52,6 +54,8 @@ public static class RemoteInventoryClient
         {
             if (!process.Start())
                 throw new InvalidOperationException("Não foi possível iniciar o Windows PowerShell.");
+            if (credential is not null) credential.WriteTo(process.StandardInput);
+            if (start.RedirectStandardInput) process.StandardInput.Close();
 
             var stdoutTask = ReadBoundedAsync(process.StandardOutput, MaxOutputCharacters, deadline.Token);
             var stderrTask = ReadBoundedAsync(process.StandardError, 16_000, deadline.Token);
@@ -87,7 +91,7 @@ public static class RemoteInventoryClient
         }
     }
 
-    public static string BuildReadOnlyScript(string host)
+    public static string BuildReadOnlyScript(string host, bool useAlternateCredential = false)
     {
         var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
         var script = """
@@ -95,8 +99,20 @@ public static class RemoteInventoryClient
             $ProgressPreference = 'SilentlyContinue'
             $target = '__NEXUS_TARGET__'
             $session = $null
+            $credential = $null
+            $securePassword = $null
             try {
-                $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
+                if (__NEXUS_USE_CREDENTIAL__) {
+                    $encodedUser = [Console]::In.ReadLine(); $encodedPassword = [Console]::In.ReadLine()
+                    if ([string]::IsNullOrWhiteSpace($encodedUser) -or [string]::IsNullOrWhiteSpace($encodedPassword)) { throw 'Credenciais alternativas não foram recebidas.' }
+                    $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedUser))
+                    $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPassword))
+                    $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
+                    $credential = [PSCredential]::new($user, $securePassword)
+                    $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
+                }
+                if ($credential) { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop }
+                else { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop }
                 $data = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
                     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
                     $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
@@ -148,9 +164,12 @@ public static class RemoteInventoryClient
             }
             finally {
                 if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
+                if ($securePassword) { $securePassword.Dispose() }
+                $credential = $null; $securePassword = $null
             }
             """;
-        return script.Replace("__NEXUS_TARGET__", safeHost, StringComparison.Ordinal);
+        return script.Replace("__NEXUS_TARGET__", safeHost, StringComparison.Ordinal)
+            .Replace("__NEXUS_USE_CREDENTIAL__", useAlternateCredential ? "$true" : "$false", StringComparison.Ordinal);
     }
 
     private static async Task<string> ReadBoundedAsync(

@@ -44,6 +44,13 @@ public sealed class RemoteSystemDetailsClientTests
     }
 
     [Fact]
+    public void BuildReadOnlyScript_UsesAlternateCredentialsOnlyThroughStandardInput()
+    {
+        var script = RemoteSystemDetailsClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
+        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("-Credential $credential", script); Assert.Contains("ConvertTo-SecureString", script);
+    }
+
+    [Fact]
     public void BuildReadOnlyScript_RejectsInvalidTarget()
     {
         Assert.Throws<ArgumentException>(() => RemoteSystemDetailsClient.BuildReadOnlyScript("https://pc01/path"));
