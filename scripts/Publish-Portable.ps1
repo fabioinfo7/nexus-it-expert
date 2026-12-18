@@ -36,13 +36,13 @@ $common = @(
 )
 
 Write-Host "Publicando interface NEXUS ($RuntimeIdentifier)..." -ForegroundColor Cyan
-& dotnet $appProject @common
+& dotnet @common $appProject
 if ($LASTEXITCODE -ne 0) {
     throw "Falha ao publicar a interface NEXUS (código $LASTEXITCODE)."
 }
 
 Write-Host "Publicando agente local NEXUS..." -ForegroundColor Cyan
-& dotnet $agentProject @common
+& dotnet @common $agentProject
 if ($LASTEXITCODE -ne 0) {
     throw "Falha ao publicar o agente NEXUS (código $LASTEXITCODE)."
 }
