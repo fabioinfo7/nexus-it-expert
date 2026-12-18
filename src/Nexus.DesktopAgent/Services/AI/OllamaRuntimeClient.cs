@@ -12,7 +12,7 @@ public sealed record AiChatResponse(string Model, string Content, bool Done);
 /// Minimal client for a local Ollama runtime. It exposes chat only; no tools, shell,
 /// function-calling or remote endpoint support is enabled.
 /// </summary>
-public sealed class OllamaRuntimeClient : IDisposable
+public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
 {
     private readonly HttpClient _httpClient;
     private readonly OllamaRuntimeOptions _options;
