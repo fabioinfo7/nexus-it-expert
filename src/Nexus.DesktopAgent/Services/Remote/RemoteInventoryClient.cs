@@ -57,14 +57,12 @@ public static class RemoteInventoryClient
             if (!process.Start())
                 throw new InvalidOperationException("Não foi possível iniciar o Windows PowerShell.");
 
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(deadline.Token);
-            var stderrTask = process.StandardError.ReadToEndAsync(deadline.Token);
+            var stdoutTask = ReadBoundedAsync(process.StandardOutput, MaxOutputCharacters, deadline.Token);
+            var stderrTask = ReadBoundedAsync(process.StandardError, 16_000, deadline.Token);
             await process.WaitForExitAsync(deadline.Token);
 
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
-            if (stdout.Length > MaxOutputCharacters)
-                throw new InvalidOperationException("A resposta do computador remoto excedeu o limite de segurança de 2 MB.");
 
             if (process.ExitCode != 0)
             {
@@ -96,10 +94,10 @@ public static class RemoteInventoryClient
     public static string BuildReadOnlyScript(string host)
     {
         var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
-        return $$"""
+        return $$$"""
             $ErrorActionPreference = 'Stop'
             $ProgressPreference = 'SilentlyContinue'
-            $target = '{{safeHost}}'
+            $target = '{{{safeHost}}}'
             $session = $null
             try {
                 $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
@@ -150,6 +148,24 @@ public static class RemoteInventoryClient
                 if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
             }
             """;
+    }
+
+    private static async Task<string> ReadBoundedAsync(
+        StreamReader reader,
+        int maxCharacters,
+        CancellationToken cancellationToken)
+    {
+        var buffer = new char[8192];
+        var output = new StringBuilder(Math.Min(maxCharacters, 32_768));
+        while (true)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (count == 0) break;
+            if (output.Length + count > maxCharacters)
+                throw new InvalidOperationException($"A saída do PowerShell excedeu o limite de segurança de {maxCharacters:N0} caracteres.");
+            output.Append(buffer, 0, count);
+        }
+        return output.ToString();
     }
 
     private static string Truncate(string value, int limit) =>
