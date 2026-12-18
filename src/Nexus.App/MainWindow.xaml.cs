@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.IO;
 using System.Diagnostics;
+using System.Text.Json;
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -39,6 +40,7 @@ public partial class MainWindow : Window
     private string activeModelPullStatus = "Nenhum download em andamento.";
     private bool activeModelPullRunning;
     private readonly object modelPullStateLock = new();
+    private Action<OllamaPullProgress>? modelPullUiUpdate;
 
     public MainWindow()
     {
@@ -359,11 +361,7 @@ public partial class MainWindow : Window
         var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
         AddInfo("Recomendações de modelos", string.Join("\\n", recommendations.Select(x => $"{x.Model} — {x.Profile}: {x.Reason}")));
         AddInfo("Perfil automático de desempenho", $"Modo: {inferenceProfile.PerformanceMode}\\nContexto: {inferenceProfile.ContextTokens:N0} tokens\\nThreads CPU: {inferenceProfile.CpuThreads}\\nGPU: {inferenceProfile.GpuStrategy}\\n{inferenceProfile.Rationale}");
-        if (modelManager is null)
-        {
-            modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = Timeout.InfiniteTimeSpan };
-            modelManager = new PortableOllamaModelManager(modelManagerHttp);
-        }
+        EnsureModelManager();
 
         var catalog = new StackPanel { Margin = new Thickness(0, 10, 0, 12) };
         catalog.Children.Add(new TextBlock { Text = "MODELOS SUGERIDOS PARA COMEÇAR", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
@@ -397,6 +395,7 @@ public partial class MainWindow : Window
         PlaceholderContent.Children.Add(feedback);
         PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS INSTALADOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 8) });
         PlaceholderContent.Children.Add(installed);
+        modelPullUiUpdate = p => { if (p.Percent is double percent) progressBar.Value = percent; feedback.Text = $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}"; };
 
         async Task ReloadModelsAsync()
         {
@@ -451,52 +450,103 @@ public partial class MainWindow : Window
             feedback.Text = activeModelPullStatus;
             pullButton.IsEnabled = false;
             pullButton.Content = "Download em andamento…";
-            var progress = new Progress<OllamaPullProgress>(p =>
+            modelPullUiUpdate = p =>
             {
                 if (p.Percent is double percent) activeModelPullPercent = percent;
                 activeModelPullStatus = p.Percent is double value
                     ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB"
                     : p.Status;
                 progressBar.Value = activeModelPullPercent;
-                feedback.Text = activeModelPullStatus;
-            });
-            activeModelPullTask = RunModelPullInBackgroundAsync(name, modelPath, progress, feedback, progressBar, pullButton, ReloadModelsAsync);
+                feedback.Text = $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}";
+            };
+            StartModelPull(name, modelPath);
         };
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
         await ReloadModelsAsync();
     }
 
-    private async Task RunModelPullInBackgroundAsync(
-        string modelName,
-        string modelPath,
-        IProgress<OllamaPullProgress> progress,
-        TextBlock feedback,
-        ProgressBar progressBar,
-        Button pullButton,
-        Func<Task> reloadModelsAsync)
+    private string ModelDownloadStatePath => Path.Combine(AppContext.BaseDirectory, "Data", "AI", "download-state.json");
+
+    private void EnsureModelManager()
+    {
+        if (modelManager is not null) return;
+        modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = Timeout.InfiniteTimeSpan };
+        modelManager = new PortableOllamaModelManager(modelManagerHttp);
+    }
+
+    private void StartModelPull(string modelName, string modelPath)
+    {
+        if (activeModelPullRunning || modelManager is null) return;
+        activeModelPullName = modelName;
+        activeModelPullRunning = true;
+        PersistPendingModelDownload(modelName);
+        var progress = new Progress<OllamaPullProgress>(p =>
+        {
+            if (p.Percent is double percent) activeModelPullPercent = percent;
+            activeModelPullStatus = p.Percent is double value
+                ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB"
+                : p.Status;
+            modelPullUiUpdate?.Invoke(p);
+        });
+        activeModelPullTask = RunModelPullInBackgroundAsync(modelName, modelPath, progress);
+    }
+
+    private void PersistPendingModelDownload(string modelName)
+    {
+        try
+        {
+            var directory = Path.GetDirectoryName(ModelDownloadStatePath)!;
+            Directory.CreateDirectory(directory);
+            var temporary = ModelDownloadStatePath + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(new PendingModelDownload(modelName, DateTimeOffset.UtcNow)));
+            File.Move(temporary, ModelDownloadStatePath, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            activeModelPullStatus = $"Não foi possível salvar o estado de retomada no SSD: {ex.Message}";
+        }
+    }
+
+    private async Task ResumePendingModelDownloadAsync()
+    {
+        try
+        {
+            if (!File.Exists(ModelDownloadStatePath)) return;
+            var pending = JsonSerializer.Deserialize<PendingModelDownload>(await File.ReadAllTextAsync(ModelDownloadStatePath));
+            if (pending is null || !PortableOllamaModelManager.IsValidModelName(pending.ModelName)) return;
+            EnsureModelManager();
+            activeModelPullPercent = 0;
+            activeModelPullStatus = "Retomando download interrompido anteriormente…";
+            StartModelPull(pending.ModelName, portableAiRuntime!.Layout.ModelsDirectory);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            activeModelPullStatus = $"Não foi possível recuperar o download anterior: {ex.Message}";
+        }
+    }
+
+    private async Task RunModelPullInBackgroundAsync(string modelName, string modelPath, IProgress<OllamaPullProgress> progress)
     {
         try
         {
             await modelManager!.PullModelWithRetryAsync(modelName, progress);
             activeModelPullPercent = 100;
             activeModelPullStatus = $"Download concluído: {modelName}. Arquivos armazenados em {modelPath}";
-            progressBar.Value = 100;
-            feedback.Text = activeModelPullStatus;
-            await reloadModelsAsync();
+            try { File.Delete(ModelDownloadStatePath); } catch (IOException) { }
+            await Dispatcher.InvokeAsync(async () => await RefreshAiStatusAsync());
         }
         catch (Exception ex)
         {
-            activeModelPullStatus = $"Download interrompido: {ex.Message}. Ao iniciar novamente, solicite o mesmo modelo para reaproveitar as camadas já baixadas.";
-            feedback.Text = activeModelPullStatus;
+            activeModelPullStatus = $"Download interrompido: {ex.Message}. O estado foi preservado para retomada.";
         }
         finally
         {
             activeModelPullRunning = false;
             activeModelPullTask = null;
-            pullButton.IsEnabled = true;
-            pullButton.Content = "Baixar modelo para o SSD";
         }
     }
+
+    private sealed record PendingModelDownload(string ModelName, DateTimeOffset StartedAt);
 
     private void ShowRemoteIT()
     {
