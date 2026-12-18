@@ -1,4 +1,5 @@
 using Nexus.DesktopAgent.Services;
+using Xunit;
 
 namespace Nexus.DesktopAgent.Tests;
 
