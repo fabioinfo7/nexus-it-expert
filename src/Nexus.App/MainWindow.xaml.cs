@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.IO;
 using System.Collections.ObjectModel;
 using System.Windows;
@@ -213,6 +214,12 @@ public partial class MainWindow : Window
         catch (Exception) { }
 
         AddInfo("Armazenamento portátil", $"Pasta dos modelos: {modelPath}\\nEspaço disponível: {freeSpace}\\nRuntime: {layout.RuntimeExecutable}");
+        var hardware = new WindowsAiHardwareScanner().Collect();
+        var gpuText = hardware.Gpus.Count == 0 ? "GPU não identificada" : string.Join("; ", hardware.Gpus.Select(g =>
+            $"{g.Name} ({(g.DedicatedMemoryBytes.HasValue ? $"{g.DedicatedMemoryBytes.Value / 1073741824d:F1} GB dedicados" : "VRAM não informada pelo Windows")})"));
+        AddInfo("Hardware detectado", $"CPU: {hardware.CpuName}\\nProcessadores lógicos: {hardware.LogicalProcessors}\\nRAM: {(hardware.TotalMemoryBytes > 0 ? $"{hardware.TotalMemoryGb:F1} GB" : "não identificada")}\\nGPU: {gpuText}\\nArquitetura: {hardware.Architecture}\\n\\nA detecção é somente leitura. A memória de vídeo reportada pelo WMI pode estar ausente ou limitada a 4 GB.");
+        var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
+        AddInfo("Recomendações de modelos", string.Join("\\n", recommendations.Select(x => $"{x.Model} — {x.Profile}: {x.Reason}")));
         modelManagerHttp?.Dispose();
         modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(30) };
         modelManager = new PortableOllamaModelManager(modelManagerHttp);
