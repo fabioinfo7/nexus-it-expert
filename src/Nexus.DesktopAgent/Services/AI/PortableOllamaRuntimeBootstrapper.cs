@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -145,10 +146,60 @@ public sealed class PortableOllamaRuntimeBootstrapper
             var stagedRuntime = Path.Combine(stagingRoot, "runtime");
             Directory.CreateDirectory(stagedRuntime);
             var sourceRoot = Path.GetDirectoryName(executable)!;
-            foreach (var file in Directory.EnumerateFiles(sourceRoot))
-                File.Copy(file, Path.Combine(stagedRuntime, Path.GetFileName(file)), true);
-            if (!File.Exists(Path.Combine(stagedRuntime, "ollama.exe")))
+
+            // Preserve the complete runtime layout. Windows releases can include
+            // supporting DLLs and runner directories beside the main executable.
+            foreach (var directory in Directory.EnumerateDirectories(sourceRoot, "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(sourceRoot, directory);
+                Directory.CreateDirectory(Path.Combine(stagedRuntime, relative));
+            }
+            foreach (var file in Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories))
+            {
+                var relative = Path.GetRelativePath(sourceRoot, file);
+                var destination = Path.Combine(stagedRuntime, relative);
+                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+                File.Copy(file, destination, true);
+            }
+
+            var stagedExecutable = Path.Combine(stagedRuntime, "ollama.exe");
+            if (!File.Exists(stagedExecutable))
                 throw new InvalidDataException("Não foi possível preparar o executável Ollama.");
+
+            // Validate the staged executable before replacing a previously working runtime.
+            using (var versionProcess = new Process
+            {
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = stagedExecutable,
+                    Arguments = "--version",
+                    WorkingDirectory = stagedRuntime,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true
+                }
+            })
+            {
+                if (!versionProcess.Start())
+                    throw new InvalidDataException("O executável Ollama preparado não pôde ser iniciado para validação.");
+                using var validationTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                var stdout = versionProcess.StandardOutput.ReadToEndAsync(validationTimeout.Token);
+                var stderr = versionProcess.StandardError.ReadToEndAsync(validationTimeout.Token);
+                try
+                {
+                    await versionProcess.WaitForExitAsync(validationTimeout.Token);
+                    var output = (await stdout).Trim();
+                    if (output.Length == 0) output = (await stderr).Trim();
+                    if (versionProcess.ExitCode != 0 || output.Length == 0)
+                        throw new InvalidDataException("O executável Ollama preparado não confirmou sua versão.");
+                }
+                catch (OperationCanceledException)
+                {
+                    try { if (!versionProcess.HasExited) versionProcess.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                    throw new InvalidDataException("A validação do executável Ollama excedeu 15 segundos.");
+                }
+            }
 
             var parent = Path.GetDirectoryName(_runtimeDirectory)!;
             Directory.CreateDirectory(parent);

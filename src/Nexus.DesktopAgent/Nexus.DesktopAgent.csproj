@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <RootNamespace>Nexus.DesktopAgent</RootNamespace>
     <AssemblyName>NEXUSAgent</AssemblyName>
-    <Version>1.3.0</Version>
+    <Version>1.25.0</Version>
     <Description>NEXUS IT EXPERT local Windows support agent.</Description>
   </PropertyGroup>
   <ItemGroup>
