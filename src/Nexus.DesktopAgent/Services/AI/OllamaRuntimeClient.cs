@@ -28,6 +28,9 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
     public OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options, OllamaInferenceProfile inferenceProfile)
         : this(httpClient, options, inferenceProfile, ownsHttpClient: false) { }
 
+    public OllamaRuntimeClient(OllamaRuntimeOptions options, OllamaInferenceProfile inferenceProfile)
+        : this(new HttpClient(), options, inferenceProfile, ownsHttpClient: true) { }
+
     private OllamaRuntimeClient(HttpClient httpClient, OllamaRuntimeOptions options, bool ownsHttpClient)
         : this(httpClient, options, OllamaInferenceProfile.SafeDefault, ownsHttpClient) { }
 

@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private PortableOllamaRuntimeManager? portableAiRuntime;
     private string portableRuntimeMessage = "IA portátil ainda não inicializada.";
     private bool portableRuntimeReady;
+    private OllamaInferenceProfile inferenceProfile = OllamaInferenceProfile.SafeDefault;
     private string selectedModel = string.Empty;
     private InventoryReport? currentReport;
     private string currentPage = "dashboard";
@@ -49,6 +50,8 @@ public partial class MainWindow : Window
         AgentStatusText.Text = "Inventário local";
         await RefreshAgentPipeStatusAsync();
         await RefreshInventoryAsync();
+        var hardwareProfile = new WindowsAiHardwareScanner().Collect();
+        inferenceProfile = OllamaInferenceProfile.Create(hardwareProfile);
         portableAiRuntime = new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
         var portableStart = await portableAiRuntime.EnsureStartedAsync();
         portableRuntimeReady = portableStart.IsReady;
@@ -157,7 +160,7 @@ public partial class MainWindow : Window
                 return;
             }
             selectedModel = status.Models.FirstOrDefault()?.Name ?? string.Empty;
-            aiClient = selectedModel.Length > 0 ? new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }) : null;
+            aiClient = selectedModel.Length > 0 ? new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile) : null;
             AiStatusText.Text = selectedModel.Length > 0
                 ? $"IA portátil: {selectedModel}"
                 : "Runtime portátil ativo • aguardando modelo no SSD";
@@ -220,6 +223,7 @@ public partial class MainWindow : Window
         AddInfo("Hardware detectado", $"CPU: {hardware.CpuName}\\nProcessadores lógicos: {hardware.LogicalProcessors}\\nRAM: {(hardware.TotalMemoryBytes > 0 ? $"{hardware.TotalMemoryGb:F1} GB" : "não identificada")}\\nGPU: {gpuText}\\nArquitetura: {hardware.Architecture}\\n\\nA detecção é somente leitura. A memória de vídeo reportada pelo WMI pode estar ausente ou limitada a 4 GB.");
         var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
         AddInfo("Recomendações de modelos", string.Join("\\n", recommendations.Select(x => $"{x.Model} — {x.Profile}: {x.Reason}")));
+        AddInfo("Perfil automático de desempenho", $"Modo: {inferenceProfile.PerformanceMode}\\nContexto: {inferenceProfile.ContextTokens:N0} tokens\\nThreads CPU: {inferenceProfile.CpuThreads}\\nGPU: {inferenceProfile.GpuStrategy}\\n{inferenceProfile.Rationale}");
         modelManagerHttp?.Dispose();
         modelManagerHttp = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(30) };
         modelManager = new PortableOllamaModelManager(modelManagerHttp);
@@ -272,7 +276,7 @@ public partial class MainWindow : Window
                 selectedModel = selected.Name;
                 installed.SelectedItem = installed.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag as string, selectedModel, StringComparison.OrdinalIgnoreCase));
                 aiClient?.Dispose();
-                aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel });
+                aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile);
                 AiStatusText.Text = $"IA portátil: {selectedModel}";
             }
             catch (Exception ex) { feedback.Text = $"Falha ao consultar modelos locais: {ex.Message}"; }
@@ -283,7 +287,7 @@ public partial class MainWindow : Window
             if (installed.SelectedItem is not ListBoxItem { Tag: string model }) return;
             selectedModel = model;
             aiClient?.Dispose();
-            aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = model });
+            aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = model }, inferenceProfile);
             AiStatusText.Text = $"IA portátil: {model}";
             feedback.Text = $"Modelo ativo na conversa: {model}";
         };
