@@ -1,31 +1,26 @@
 # NEXUS IT EXPERT — Roadmap
 
-## Concluído
-- [x] 0.1 — Inventário local Windows e relatório JSON.
-- [x] 0.2 — Serviços, programas instalados e eventos recentes.
-- [x] 0.3 — Drivers, hotfixes e tarefas agendadas.
-- [x] 0.4 — Núcleo de diagnóstico baseado em evidências.
-- [x] 0.5 — Adaptador de IA local Ollama.
-- [x] 0.6 — Planejador de tarefas com resposta estruturada validada.
-- [x] 0.7 — Tool Manager tipado, auditoria e ferramentas somente leitura.
-- [x] 0.8 — Orquestrador entre planejador e ferramentas read-only.
-- [x] 0.9 — Catálogo inicial de procedimentos de suporte.
-- [x] 1.0 — Planos de investigação e coleta direcionada de evidências.
-- [x] 1.1 — Gate de autorização explícita, escopo vinculado e uso único.
-- [x] 1.2 — Planejamento tipado de reparos em modo dry-run.
-- [x] 1.3 — Pré-checagens reais para procedimentos de reparo, somente leitura.
-- [x] 1.4 — Interface desktop WPF, dashboard e chat Ollama.
-- [x] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON (CI validado).
-- [x] 1.10 — Status persistente de conectividade das estações remotas (TCP 5986; CI validado).
-- [ ] 1.11 — Exportação de inventário remoto HTML/JSON e comparação entre duas coletas selecionadas (em validação).
+## Entregas validadas
+- [x] 0.1–0.4 — Inventário local, scanners e núcleo de diagnóstico baseado em evidências.
+- [x] 0.5–0.8 — Adaptador Ollama, planejador, Tool Manager e orquestrador read-only.
+- [x] 0.9–1.0 — Catálogo de suporte, planos de investigação e coleta direcionada de evidências.
+- [x] 1.1–1.3 — Gate de autorização, planejamento dry-run e pré-checagens read-only.
+- [x] 1.4–1.6 — Interface desktop WPF, diagnóstico/histórico/exportação local e UI de segurança/auditoria.
+- [x] 1.7 — IPC local CurrentUserOnly com protocolo limitado a status.
+- [x] 1.8 — WinRM HTTPS e inventário remoto somente leitura.
+- [x] 1.9 — Central de computadores, histórico remoto, status persistente e comparação de snapshots.
+- [x] 1.10–1.11 — Exportação HTML/JSON de inventário remoto e comparação de coletas selecionadas (CI validado).
 
-## Próximas entregas
-- [x] 1.6 — Identidade Windows, auditoria durável e interface de solicitação de autorização (execução ainda bloqueada; CI validado).
-- [ ] 1.7 — Canal IPC local CurrentUserOnly e protocolo de status somente leitura (implementação inicial; CI pendente).
-- [ ] 1.7 — Backup e recuperação com manifesto, hashes, retomada e restauração segura.
-- [x] 1.8 — Verificação WinRM HTTPS e inventário remoto somente leitura usando identidade Windows atual (CI pendente).\n- [ ] 1.9 — Gerenciamento remoto de serviços/processos e inventário de ativos persistente, ainda read-only.
-- [ ] 1.9 — Empacotamento portátil para SSD externo e configuração adaptativa.
-- [ ] 2.0 — Voz, fala e continuidade multimodal.
+## Em desenvolvimento
+- [ ] 1.12 — Testes automatizados para exportação e comparação de inventários.
+- [ ] 1.13 — Melhorias da Central de computadores: busca, filtros e resumo visual dos ativos.
+- [ ] 1.14 — Consulta remota detalhada de serviços e processos, ainda somente leitura.
+- [ ] 1.15 — Hardening do canal remoto, identidade do agente e auditoria durável.
+
+## Futuras fases
+- [ ] Backup e recuperação com manifesto, hashes, retomada e restauração segura.
+- [ ] Empacotamento portátil para SSD externo e configuração adaptativa.
+- [ ] Voz, fala e continuidade multimodal.
 
 ## Regras permanentes
 - IA planeja; ferramentas tipadas executam.
