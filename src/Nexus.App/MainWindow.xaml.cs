@@ -249,6 +249,48 @@ public partial class MainWindow : Window
                 inventoryStatus.Text = $"INVENTÁRIO CONCLUÍDO  •  {inventory.Target}  •  {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}";
                 inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
                 RenderRemoteInventory(inventoryPanel, inventory.Inventory);
+                var historyStore = new RemoteInventoryHistoryStore();
+                var historyActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 8) };
+                var saveHistory = new Button { Content = "Salvar no histórico deste computador", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 0, 8, 0) };
+                var compareHistory = new Button { Content = "Comparar com coleta anterior", Style = (Style)FindResource("Primary") };
+                var historyFeedback = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 10) };
+                saveHistory.Click += (_, _) =>
+                {
+                    try
+                    {
+                        var savedPath = historyStore.Save(inventory);
+                        historyFeedback.Text = $"Coleta salva localmente: {Path.GetFileName(savedPath)}";
+                        historyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
+                    }
+                    catch (Exception ex)
+                    {
+                        historyFeedback.Text = $"Não foi possível salvar o histórico: {ex.Message}";
+                        historyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+                    }
+                };
+                compareHistory.Click += (_, _) =>
+                {
+                    try
+                    {
+                        var previous = historyStore.GetLatest(inventory.Target);
+                        if (previous is null)
+                        {
+                            historyFeedback.Text = "Ainda não existe coleta anterior salva para este computador. Salve esta coleta e repita o inventário em outro momento.";
+                            return;
+                        }
+                        historyFeedback.Text = RemoteInventoryHistoryStore.BuildComparison(previous, inventory);
+                        historyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(190, 207, 226));
+                    }
+                    catch (Exception ex)
+                    {
+                        historyFeedback.Text = $"Falha ao comparar coletas: {ex.Message}";
+                        historyFeedback.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+                    }
+                };
+                historyActions.Children.Add(saveHistory);
+                historyActions.Children.Add(compareHistory);
+                inventoryPanel.Children.Insert(0, historyFeedback);
+                inventoryPanel.Children.Insert(0, historyActions);
             }
             catch (Exception ex)
             {
