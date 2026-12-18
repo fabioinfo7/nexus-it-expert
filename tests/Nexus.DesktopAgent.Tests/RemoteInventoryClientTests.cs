@@ -1,0 +1,42 @@
+using Nexus.DesktopAgent.Services.Remote;
+using Xunit;
+
+namespace Nexus.DesktopAgent.Tests;
+
+public sealed class RemoteInventoryClientTests
+{
+    [Fact]
+    public void BuildReadOnlyScript_UsesHttpsAndNegotiate()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
+        Assert.Contains("New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate", script);
+    }
+
+    [Fact]
+    public void BuildReadOnlyScript_UsesOnlyReadOnlyInventoryQueries()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
+        Assert.Contains("Get-CimInstance -ClassName Win32_OperatingSystem", script);
+        Assert.Contains("Get-CimInstance -ClassName Win32_Processor", script);
+        Assert.Contains("Get-CimInstance -ClassName Win32_LogicalDisk", script);
+        Assert.Contains("Get-Process", script);
+        Assert.Contains("Get-CimInstance -ClassName Win32_Service", script);
+        Assert.DoesNotContain("Restart-Service", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Stop-Process", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Set-ItemProperty", script, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Remove-Item", script, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void BuildReadOnlyScript_RejectsInvalidTarget()
+    {
+        Assert.Throws<ArgumentException>(() => RemoteInventoryClient.BuildReadOnlyScript("https://host/path"));
+    }
+
+    [Fact]
+    public void BuildReadOnlyScript_EscapesTargetBeforeEmbedding()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("host01.example");
+        Assert.Contains("$target = 'host01.example'", script);
+    }
+}

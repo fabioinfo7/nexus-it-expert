@@ -1,0 +1,164 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+
+namespace Nexus.DesktopAgent.Services.Remote;
+
+public sealed record RemoteInventoryResult(
+    string Target,
+    DateTimeOffset CollectedAt,
+    JsonElement Inventory);
+
+/// <summary>
+/// Collects a constrained, read-only inventory through WinRM HTTPS using
+/// the current Windows identity. No credentials are accepted or persisted.
+/// </summary>
+public static class RemoteInventoryClient
+{
+    private const int MaxOutputCharacters = 2_000_000;
+    private const int DefaultTimeoutSeconds = 45;
+
+    public static async Task<RemoteInventoryResult> CollectAsync(
+        string target,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target);
+        if (IPAddress.TryParse(host, out _))
+            throw new ArgumentException("Para inventário remoto, use o nome DNS/NetBIOS do computador. Isso permite validar corretamente a identidade TLS/Kerberos do destino.");
+
+        var executable = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(executable))
+            throw new InvalidOperationException("Windows PowerShell 5.1 não foi encontrado neste computador.");
+
+        var script = BuildReadOnlyScript(host);
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var start = new ProcessStartInfo
+        {
+            FileName = executable,
+            Arguments = $"-NoLogo -NoProfile -NonInteractive -EncodedCommand {encoded}",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8
+        };
+
+        using var process = new Process { StartInfo = start };
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(DefaultTimeoutSeconds));
+
+        try
+        {
+            if (!process.Start())
+                throw new InvalidOperationException("Não foi possível iniciar o Windows PowerShell.");
+
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(deadline.Token);
+            var stderrTask = process.StandardError.ReadToEndAsync(deadline.Token);
+            await process.WaitForExitAsync(deadline.Token);
+
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            if (stdout.Length > MaxOutputCharacters)
+                throw new InvalidOperationException("A resposta do computador remoto excedeu o limite de segurança de 2 MB.");
+
+            if (process.ExitCode != 0)
+            {
+                var detail = string.IsNullOrWhiteSpace(stderr) ? "A sessão remota foi recusada ou falhou." : Truncate(stderr.Trim(), 1200);
+                throw new InvalidOperationException($"Falha no inventário remoto (código {process.ExitCode}): {detail}");
+            }
+
+            if (string.IsNullOrWhiteSpace(stdout))
+                throw new InvalidOperationException("O computador remoto não retornou dados de inventário.");
+
+            using var document = JsonDocument.Parse(stdout);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("O computador remoto retornou um formato de inventário inesperado.");
+
+            return new RemoteInventoryResult(host, DateTimeOffset.Now, document.RootElement.Clone());
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            TryKill(process);
+            throw new TimeoutException($"O inventário remoto excedeu {timeout ?? TimeSpan.FromSeconds(DefaultTimeoutSeconds)}.");
+        }
+        catch
+        {
+            TryKill(process);
+            throw;
+        }
+    }
+
+    internal static string BuildReadOnlyScript(string host)
+    {
+        var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
+        return $$"""
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            $target = '{{safeHost}}'
+            $session = $null
+            try {
+                $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
+                $data = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
+                    $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+                    $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+                    $processors = @(Get-CimInstance -ClassName Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
+                    $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID, VolumeName, Size, FreeSpace)
+                    $network = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder)
+                    $services = @(Get-CimInstance -ClassName Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
+                    $processes = @(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 50 ProcessName, Id, CPU, WorkingSet64)
+                    $uninstallPaths = @(
+                        'HKLM:SoftwareMicrosoftWindowsCurrentVersionUninstall*',
+                        'HKLM:SoftwareWOW6432NodeMicrosoftWindowsCurrentVersionUninstall*',
+                        'HKCU:SoftwareMicrosoftWindowsCurrentVersionUninstall*'
+                    )
+                    $software = @(foreach ($path in $uninstallPaths) {
+                        Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
+                            Where-Object { $_.DisplayName } |
+                            Select-Object @{Name='Name';Expression={$_.DisplayName}}, DisplayVersion, Publisher
+                    } | Sort-Object Name -Unique | Select-Object -First 300)
+                    [pscustomobject]@{
+                        ComputerName = $env:COMPUTERNAME
+                        Domain = $computer.Domain
+                        PartOfDomain = $computer.PartOfDomain
+                        Manufacturer = $computer.Manufacturer
+                        Model = $computer.Model
+                        UserName = $computer.UserName
+                        OperatingSystem = [pscustomobject]@{
+                            Caption = $os.Caption
+                            Version = $os.Version
+                            BuildNumber = $os.BuildNumber
+                            Architecture = $os.OSArchitecture
+                            LastBootUpTime = $os.LastBootUpTime
+                        }
+                        TotalPhysicalMemoryBytes = $computer.TotalPhysicalMemory
+                        Processors = $processors
+                        LogicalDisks = $disks
+                        NetworkAdapters = $network
+                        Services = $services
+                        Processes = $processes
+                        InstalledPrograms = $software
+                    }
+                }
+                $data | ConvertTo-Json -Depth 7 -Compress
+            }
+            finally {
+                if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
+            }
+            """;
+    }
+
+    private static string Truncate(string value, int limit) =>
+        value.Length <= limit ? value : value[..limit] + "…";
+
+    private static void TryKill(Process process)
+    {
+        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        catch (InvalidOperationException) { }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+}
