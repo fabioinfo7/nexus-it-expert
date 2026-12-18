@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nexus.DesktopAgent.Services;
 using Nexus.DesktopAgent.Services.AI;
+using Nexus.DesktopAgent.Services.Tools;
 
 namespace Nexus.DesktopAgent;
 
@@ -30,9 +31,20 @@ internal static class Program
         if (args.Length > 0 && (args[0] == "--ai-status" || args[0] == "--ai-models"))
             return await RunAiCommandAsync(args[0]);
 
+        if (args.Length > 0 && args[0] == "--ai-assist")
+        {
+            var request = string.Join(' ', args.Skip(1)).Trim();
+            if (string.IsNullOrWhiteSpace(request))
+            {
+                Console.Error.WriteLine("Informe o problema após --ai-assist entre aspas.");
+                return 2;
+            }
+            return await RunAiAssistAsync(request);
+        }
+
         try
         {
-            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.5.0");
+            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.8.0");
             Console.WriteLine("Modo: inventário e diagnóstico somente leitura.");
             Console.WriteLine("Coletando informações locais...");
 
@@ -72,6 +84,37 @@ internal static class Program
         }
     }
 
+    private static async Task<int> RunAiAssistAsync(string request)
+    {
+        using var client = new OllamaRuntimeClient();
+        var status = await client.CheckAvailabilityAsync();
+        if (!status.IsAvailable)
+        {
+            Console.Error.WriteLine(status.Message);
+            return 3;
+        }
+
+        try
+        {
+            var inventory = new SystemInventoryService();
+            var registry = new ToolRegistry([
+                new CollectLocalInventoryTool(inventory),
+                new InspectDiagnosticFindingsTool(inventory)
+            ]);
+            var orchestrator = new AiTaskOrchestrator(new AiTaskPlanner(client), registry);
+            var result = await orchestrator.RunAsync(request);
+            Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
+            Console.WriteLine();
+            Console.WriteLine("NEXUS: somente ferramentas de leitura foram habilitadas. Nenhuma configuração foi alterada.");
+            return result.Executions.Any(x => x.Status == "FAILED") ? 1 : 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Falha na assistência de IA: {ex.Message}");
+            return 1;
+        }
+    }
+
     private static async Task<int> RunAiCommandAsync(string command)
     {
         using var client = new OllamaRuntimeClient();
@@ -103,10 +146,11 @@ internal static class Program
 
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --ai-status | --ai-models]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --ai-status | --ai-models | --ai-assist \"problema\"]");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
         Console.WriteLine("--ai-status  Verifica se o Ollama local está disponível.");
         Console.WriteLine("--ai-models  Lista os modelos instalados no Ollama local.");
+        Console.WriteLine("--ai-assist  Planeja e executa ferramentas locais de diagnóstico somente leitura.");
         Console.WriteLine("A NEXUS não instala Ollama nem baixa modelos automaticamente.");
     }
 }

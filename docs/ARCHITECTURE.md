@@ -1,45 +1,29 @@
-# Arquitetura da NEXUS IT EXPERT
+# Arquitetura
 
-## Fluxo alvo
-1. Interface recebe pedido por texto (voz futura).
-2. AI Core interpreta e propõe plano estruturado.
-3. Adaptive Task Engine divide o trabalho.
-4. Tool Manager resolve IDs em um registro explícito.
-5. Security Manager classifica risco e solicita autorização.
-6. Desktop Agent executa operações locais/remotas.
-7. Verificadores conferem pré e pós-condições.
-8. Report Engine apresenta evidências, falhas e resultado.
+## Componentes atuais
 
-A IA não recebe acesso irrestrito ao terminal. Operações são contratos tipados validados localmente.
+- **Nexus.DesktopAgent:** processo local Windows e CLI.
+- **SystemInventoryService:** coleta local de inventário e evidências.
+- **DiagnosticCore:** regras de diagnóstico transparentes.
+- **OllamaRuntimeClient:** transporte opcional para modelo local.
+- **AiTaskPlanner:** transforma pedido em plano JSON validado; não executa ferramentas.
+- **ToolRegistry:** catálogo explícito, validação, timeout, cancelamento e auditoria.
+- **AiTaskOrchestrator:** conecta plano validado a ferramentas registradas; só permite execução automática de ferramentas ReadOnly sem argumentos gerados pelo modelo.
 
-## Tool Manager — fundação implementada
-O Tool Manager usa ToolDefinition, ToolRequest, ToolResult e ITool. ToolRegistry aceita somente ferramentas registradas, rejeita IDs desconhecidos, valida argumentos, aplica timeout/cancelamento e trata falhas sem expor exceções internas. A auditoria inicial é em memória, limitada a metadados e sem parâmetros ou conteúdo.
+## Fluxo da assistência
 
-Ferramentas disponíveis:
-- collect_local_inventory: coleta local e retorna resumo do inventário e achados.
-- inspect_diagnostic_findings: coleta e retorna achados com evidências e confiança.
-- explain_windows_event: valida e estrutura evento fornecido; não consulta Event Viewer nem determina causa.
+1. Usuário fornece um pedido à CLI.
+2. O planejador envia o pedido ao Ollama local e valida o JSON retornado.
+3. Se houver pergunta de esclarecimento, nenhuma ferramenta é executada.
+4. Cada ferramenta sugerida é conferida contra o registro local.
+5. Ferramentas que não sejam ReadOnly são bloqueadas.
+6. A execução automática só é permitida para identificadores explicitamente aprovados no orquestrador e que não exigem argumentos.
+7. O resultado estruturado é apresentado ao usuário.
 
-Todas têm risco ReadOnly. Não existe executor genérico de PowerShell, shell, processo ou script. O planejador ainda não está ligado ao registro por um orquestrador.
+## Limites deliberados
 
-## Módulos planejados
-- Desktop Agent, System Scanner, Log Analyzer e Diagnostic Core.
-- Windows Support & Repair e Adaptive Task Engine.
-- Tool Manager e Security Manager.
-- Remote IT Manager e Backup & Recovery.
-- Knowledge Base e Report Engine.
+O modelo não recebe inventário/logs automaticamente. O modelo não fornece argumentos executáveis. A ferramenta de evento não recebe dados inventados: exige os campos reais do evento. Não existe executor genérico de shell.
 
-## Segurança
-- Logs e eventos são dados não confiáveis, nunca instruções.
-- Ações de escrita exigem consentimento específico, pré-checagens, auditoria e verificação posterior.
-- Credenciais não entram em prompts, histórico ou relatórios.
-- Resposta do modelo nunca comprova execução.
-- Timeout/cancelamento são cooperativos; APIs síncronas do Windows podem não parar imediatamente.
+## Próxima arquitetura
 
-## Princípios
-- Evidência antes de diagnóstico; hipóteses não são causa raiz confirmada.
-- Nenhuma alteração destrutiva silenciosa.
-- Autorização por operação.
-- Verificação após cada ação.
-- Segredos nunca enviados ao modelo ou gravados em relatórios.
-- Falhas e limitações relatadas explicitamente.
+Antes de qualquer reparo, implementar um Authorization Gate com consentimento vinculado à operação, alvo, parâmetros, prazo de validade e identidade da sessão. O gate deve negar por padrão, impedir reutilização de consentimento e registrar a decisão sem gravar segredos. Reparos deverão ter pré-checagens, plano de reversão quando possível e validação posterior.

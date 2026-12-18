@@ -1,59 +1,55 @@
 # NEXUS IT EXPERT
 
-Assistente portátil de suporte, diagnóstico e administração de Windows. O agente local começa em modo **somente leitura**. Recursos que alteram o sistema serão adicionados com autorização explícita, validação e auditoria.
+Assistente portátil de suporte, diagnóstico e administração do Windows. O agente local é executado no computador atendido; o SSD portátil contém a aplicação e seus dados.
 
 ## Estado atual
 
-**Versão:** 0.7.0-dev  
-**Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de tarefas por IA e Tool Manager inicial com ferramentas tipadas somente leitura.
+**Versão:** 0.8.0-dev  
+**Entrega:** inventário Windows, diagnóstico baseado em regras, adaptador Ollama local, planejador de IA e orquestrador integrado a ferramentas tipadas de leitura.
 
 ### Recursos implementados
+
 - Inventário de hardware, Windows, discos, rede, processos, serviços, programas, drivers, hotfixes, tarefas e eventos.
 - Diagnóstico com regras transparentes, evidências, recomendações e confiança.
 - Relatório JSON local.
 - Cliente Ollama local: disponibilidade, modelos e chat por API HTTP local.
 - Planejador de tarefas por IA com JSON validado e allowlist.
-- Tool Manager com registro explícito, validação estrita, timeout, cancelamento e resultados estruturados.
-- Ferramentas somente leitura: inventário resumido, achados diagnósticos e estruturação de evento fornecido.
+- Orquestrador que conecta planos a ferramentas explicitamente registradas.
+- Execução automática restrita a ferramentas locais somente leitura e sem argumentos gerados pelo modelo.
+- Bloqueio no Tool Registry de qualquer ferramenta que não seja ReadOnly enquanto o fluxo de aprovação não existir.
 - Auditoria em memória limitada a metadados; argumentos e conteúdo não são registrados.
 - Testes automatizados no GitHub Actions (Windows).
 
-### Limites atuais
-- Planejador e Tool Manager ainda não estão conectados à interface de chat.
-- A ferramenta de evento estrutura dados; não determina causa automaticamente.
-- A coleta local ocorre somente quando uma ferramenta é chamada; não é enviada automaticamente à IA.
-- Ainda não há reparos, execução de comandos, memória persistente, backup ou acesso remoto.
-- Ollama e modelos são instalados separadamente pelo usuário.
-- Timeout/cancelamento são cooperativos; chamadas síncronas do Windows podem não parar imediatamente.
+## Assistência por IA
 
-### Segurança
-- Não existe executor genérico de shell, PowerShell, processo ou script.
-- Somente ferramentas registradas podem ser chamadas.
-- Todas as ferramentas atuais são somente leitura.
-- Argumentos desconhecidos ou inválidos são rejeitados.
-- Auditoria não armazena argumentos, logs ou resultados sensíveis.
-- Nenhuma configuração do Windows é alterada por estas ferramentas.
+Com o Ollama em execução e um modelo instalado:
 
-## Requisitos
-- Windows 10/11 x64.
-- .NET 10 SDK para desenvolvimento.
-- Visual Studio 2026 ou VS Code com extensão C#.
-
-## Executar
 ```powershell
-dotnet restore .\Nexus.sln
-dotnet build .\Nexus.sln -c Release
-dotnet test .\Nexus.sln -c Release
-dotnet run --project .\src\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj
+NEXUSAgent.exe --ai-status
+NEXUSAgent.exe --ai-models
+NEXUSAgent.exe --ai-assist "Meu Outlook não abre. Investigue o computador."
 ```
 
-O agente grava um relatório JSON na pasta Reports ao lado do executável.
+O comando de assistência envia somente o pedido digitado ao modelo local. O modelo retorna um plano estruturado; o orquestrador valida as ferramentas e executa apenas as ferramentas read-only cadastradas. Os resultados são exibidos em JSON no terminal.
 
-## Estrutura
-- src/Nexus.DesktopAgent: agente local Windows.
-- tests/Nexus.DesktopAgent.Tests: testes automatizados.
-- docs/ARCHITECTURE.md: arquitetura e limites.
-- docs/SECURITY.md: modelo de segurança.
-- docs/ROADMAP.md: etapas de desenvolvimento.
+## Limites e segurança atuais
 
-**Nota:** commit no GitHub não significa que o programa foi compilado ou testado. Consulte o resultado do workflow Actions antes de considerar a entrega validada.
+- A assistência por IA ainda é uma interface CLI; a interface gráfica/chat integrado não foi implementada.
+- A ferramenta de evento exige campos estruturados fornecidos pelo usuário; a integração atual não inventa nem preenche esses dados.
+- Não há execução de PowerShell arbitrário, scripts gerados pela IA ou comandos genéricos.
+- Ferramentas RequiresApproval e Restricted são bloqueadas no próprio Tool Registry até existir um fluxo explícito de autorização.
+- Ainda não há reparos, instalação/remoção de programas, memória persistente, backup ou acesso remoto.
+- Ollama e modelos são instalados separadamente pelo usuário.
+- Inventário e logs não são enviados automaticamente para serviços online.
+
+## Desenvolvimento
+
+Abra `Nexus.sln` no Visual Studio 2022+ com .NET 10 SDK, ou use:
+
+```powershell
+dotnet restore .\Nexus.sln
+dotnet test .\Nexus.sln
+dotnet build .\Nexus.sln -c Release
+```
+
+Consulte [Architecture](docs/ARCHITECTURE.md), [Security](docs/SECURITY.md) e [Roadmap](docs/ROADMAP.md).
