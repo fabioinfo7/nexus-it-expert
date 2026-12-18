@@ -13,16 +13,19 @@ public sealed class SystemInventoryService
     {
         var disks = CollectDisks();
         var findings = AnalyzeDisks(disks);
+        var configurationScanner = new WindowsConfigurationScanner();
 
         return new InventoryReport(
             Product: "NEXUS IT EXPERT",
-            Version: "0.1.0",
+            Version: "0.2.0-dev",
             CollectedAt: DateTimeOffset.Now,
             Computer: CollectComputerInfo(),
             OperatingSystem: CollectOperatingSystemInfo(),
             Disks: disks,
             NetworkAdapters: CollectNetworkAdapters(),
             Processes: CollectProcesses(),
+            Services: configurationScanner.CollectServices(),
+            StartupEntries: configurationScanner.CollectStartupEntries(),
             Findings: findings);
     }
 
@@ -57,7 +60,7 @@ public sealed class SystemInventoryService
             if (!string.IsNullOrWhiteSpace(displayVersion))
                 version = $"{displayVersion} (build {build ?? "desconhecido"})";
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
             // Mantém os valores de fallback; inventário não deve falhar por uma chave inacessível.
         }
@@ -199,7 +202,7 @@ public sealed class SystemInventoryService
                 @"HARDWARE\DESCRIPTION\System\CentralProcessor\0", writable: false);
             return key?.GetValue("ProcessorNameString") as string;
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
             return null;
         }
