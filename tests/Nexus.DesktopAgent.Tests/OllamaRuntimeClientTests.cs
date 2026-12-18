@@ -50,9 +50,11 @@ public sealed class OllamaRuntimeClientTests
         var result = await client.ChatAsync([new AiChatMessage("user", "Olá")]);
 
         Assert.Equal("Olá!", result.Content);
-        Assert.Contains(@"""stream"":false", requestBody);
-        Assert.Contains(@"""content"":""Olá""", requestBody);
-        Assert.DoesNotContain(@"""tools""", requestBody);
+        using var document = System.Text.Json.JsonDocument.Parse(requestBody!);
+        var root = document.RootElement;
+        Assert.False(root.GetProperty("stream").GetBoolean());
+        Assert.Equal("Olá", root.GetProperty("messages")[0].GetProperty("content").GetString());
+        Assert.False(root.TryGetProperty("tools", out _));
     }
 
     [Fact]
