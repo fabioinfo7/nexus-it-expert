@@ -39,7 +39,6 @@ public partial class MainWindow : Window
     private double activeModelPullPercent;
     private string activeModelPullStatus = "Nenhum download em andamento.";
     private bool activeModelPullRunning;
-    private readonly object modelPullStateLock = new();
     private Action<OllamaPullProgress>? modelPullUiUpdate;
 
     public MainWindow()
@@ -70,6 +69,7 @@ public partial class MainWindow : Window
         portableRuntimeReady = portableStart.IsReady;
         portableRuntimeMessage = portableStart.Message;
         await RefreshAiStatusAsync();
+        await ResumePendingModelDownloadAsync();
     }
 
     private async Task EnsureLocalAgentAsync()
@@ -533,7 +533,7 @@ public partial class MainWindow : Window
             activeModelPullPercent = 100;
             activeModelPullStatus = $"Download concluído: {modelName}. Arquivos armazenados em {modelPath}";
             try { File.Delete(ModelDownloadStatePath); } catch (IOException) { }
-            await Dispatcher.InvokeAsync(async () => await RefreshAiStatusAsync());
+            await RefreshAiStatusAsync();
         }
         catch (Exception ex)
         {
