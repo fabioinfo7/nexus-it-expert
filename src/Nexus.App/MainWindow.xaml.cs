@@ -165,30 +165,43 @@ public partial class MainWindow : Window
     private void ShowRemoteIT()
     {
         PlaceholderTitle.Text = "Gerenciador remoto de computadores";
-        PlaceholderDescription.Text = "Informe o nome DNS de uma estação que você administra. A NEXUS verifica a conectividade WinRM HTTPS e pode coletar inventário remoto somente leitura usando sua identidade Windows atual.";
-        AddInfo("Pré-requisitos", "WinRM configurado no computador remoto com listener HTTPS e certificado válido para o nome DNS, porta 5986 liberada e sua conta Windows autorizada. O inventário usa Negotiate com a identidade atual; a NEXUS não solicita nem armazena senhas.");
+        PlaceholderDescription.Text = "Administre estações Windows com coleta remota segura e somente leitura. A conexão utiliza WinRM sobre HTTPS e a identidade Windows atual.";
+        AddInfo("Requisitos de conexão", "O destino precisa ter WinRM HTTPS configurado, certificado TLS válido para o nome DNS, porta TCP 5986 acessível e sua conta autorizada. Não informe IP neste fluxo: o nome DNS permite validar a identidade do servidor.");
+
         var hostInput = new TextBox
         {
-            Text = "",
-            Width = 420,
-            MaxLength = 253,
+            Width = 420, MaxLength = 253,
             Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
             Foreground = Brushes.White,
             BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
             BorderThickness = new Thickness(1),
-            Padding = new Thickness(12),
-            FontSize = 13,
+            Padding = new Thickness(12), FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Left
         };
-        PlaceholderContent.Children.Add(new TextBlock { Text = "Nome do computador ou IP", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
+        PlaceholderContent.Children.Add(new TextBlock { Text = "Nome DNS / NetBIOS do computador", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
         PlaceholderContent.Children.Add(hostInput);
-        var result = new TextBlock { Text = "Aguardando consulta de conectividade ou inventário.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 12) };
+
+        var result = new TextBlock
+        {
+            Text = "Aguardando consulta de conectividade.",
+            Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 4)
+        };
+        var resultCard = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14), Margin = new Thickness(0, 12, 0, 12), Child = result
+        };
+
         var probeButton = new Button
         {
             Content = "Verificar conectividade WinRM HTTPS",
             Style = (Style)FindResource("Primary"),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 12, 0, 6)
+            Margin = new Thickness(0, 12, 8, 6)
         };
         probeButton.Click += async (_, _) =>
         {
@@ -197,13 +210,8 @@ public partial class MainWindow : Window
             try
             {
                 var probe = await RemoteEndpointProbe.CheckAsync(hostInput.Text);
-                result.Text = $"Destino: {probe.Target}\nDNS: {(probe.ResolvedAddresses.Count == 0 ? "não resolvido" : string.Join(", ", probe.ResolvedAddresses))}\nWinRM HTTPS TCP 5986: {(probe.TcpReachable ? "ACESSÍVEL" : "SEM CONEXÃO")}\nDetalhe: {probe.Message}\n\nEsta verificação não autentica no computador e não executa comandos.";
+                result.Text = $"Destino: {probe.Target}\nDNS: {(probe.ResolvedAddresses.Count == 0 ? "não resolvido" : string.Join(", ", probe.ResolvedAddresses))}\nWinRM HTTPS TCP 5986: {(probe.TcpReachable ? "ACESSÍVEL" : "SEM CONEXÃO")}\nDetalhe: {probe.Message}\n\nEsta verificação não autentica no computador nem executa comandos.";
                 result.Foreground = new SolidColorBrush(probe.TcpReachable ? Color.FromRgb(77, 211, 164) : Color.FromRgb(245, 184, 90));
-            }
-            catch (ArgumentException ex)
-            {
-                result.Text = ex.Message;
-                result.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
             }
             catch (Exception ex)
             {
@@ -213,52 +221,36 @@ public partial class MainWindow : Window
             finally { probeButton.IsEnabled = true; }
         };
         PlaceholderContent.Children.Add(probeButton);
+
         var inventoryButton = new Button
         {
-            Content = "Coletar inventário remoto (somente leitura)",
+            Content = "Coletar inventário remoto",
             Style = (Style)FindResource("Primary"),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 8, 0, 6)
+            Margin = new Thickness(0, 8, 0, 8)
         };
         var inventoryStatus = new TextBlock
         {
-            Text = "O inventário remoto usa a identidade Windows da sessão atual.",
+            Text = "Inventário remoto: aguardando execução.",
             Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 12, 0, 8)
         };
-        var inventoryOutput = new TextBox
-        {
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.NoWrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            MinHeight = 180,
-            MaxHeight = 430,
-            Background = new SolidColorBrush(Color.FromRgb(9, 16, 28)),
-            Foreground = new SolidColorBrush(Color.FromRgb(190, 215, 235)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12),
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 11
-        };
+        var inventoryPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
         inventoryButton.Click += async (_, _) =>
         {
             inventoryButton.IsEnabled = false;
             inventoryStatus.Text = "Autenticando e coletando dados do computador remoto…";
-            inventoryOutput.Clear();
+            inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184));
+            inventoryPanel.Children.Clear();
             try
             {
                 var inventory = await RemoteInventoryClient.CollectAsync(hostInput.Text);
-                inventoryStatus.Text = $"Inventário concluído • {inventory.Target} • {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}";
+                inventoryStatus.Text = $"INVENTÁRIO CONCLUÍDO  •  {inventory.Target}  •  {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}";
                 inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
-                inventoryOutput.Text = System.Text.Json.JsonSerializer.Serialize(
-                    inventory.Inventory,
-                    new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+                RenderRemoteInventory(inventoryPanel, inventory.Inventory);
             }
-            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or TimeoutException or IOException or System.Text.Json.JsonException)
+            catch (Exception ex)
             {
                 inventoryStatus.Text = $"Não foi possível coletar o inventário: {ex.Message}";
                 inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
@@ -267,17 +259,139 @@ public partial class MainWindow : Window
         };
         PlaceholderContent.Children.Add(inventoryButton);
         PlaceholderContent.Children.Add(inventoryStatus);
-        PlaceholderContent.Children.Add(inventoryOutput);
+        PlaceholderContent.Children.Add(inventoryPanel);
+        PlaceholderContent.Children.Add(resultCard);
+    }
 
-        PlaceholderContent.Children.Add(new Border
+    private void RenderRemoteInventory(Panel panel, System.Text.Json.JsonElement data)
+    {
+        string ReadString(System.Text.Json.JsonElement element, string name)
         {
-            Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(14),
-            Child = result
+            if (!element.TryGetProperty(name, out var value) || value.ValueKind is System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined)
+                return "—";
+            return value.ValueKind == System.Text.Json.JsonValueKind.String ? value.GetString() ?? "—" : value.ToString();
+        }
+
+        long ReadLong(System.Text.Json.JsonElement element, string name)
+        {
+            if (!element.TryGetProperty(name, out var value)) return 0;
+            return value.ValueKind == System.Text.Json.JsonValueKind.Number && value.TryGetInt64(out var number) ? number : 0;
+        }
+
+        System.Text.Json.JsonElement Child(System.Text.Json.JsonElement element, string name) =>
+            element.TryGetProperty(name, out var value) ? value : default;
+
+        string Bytes(long value) => value <= 0 ? "—" : value >= 1073741824
+            ? $"{value / 1073741824d:F1} GB" : $"{value / 1048576d:F0} MB";
+
+        void AddMetric(string title, string value, string detail)
+        {
+            var card = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(18, 29, 47)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(39, 54, 76)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14), Margin = new Thickness(0, 0, 10, 10)
+            };
+            card.Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = title.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(119, 148, 177)) },
+                    new TextBlock { Text = value, FontSize = 17, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 7, 0, 2), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = detail, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap }
+                }
+            };
+            panel.Children.Add(card);
+        }
+
+        void AddSection(string title, IEnumerable<string> lines)
+        {
+            var content = lines.Where(x => !string.IsNullOrWhiteSpace(x)).Take(40).ToArray();
+            var stack = new StackPanel();
+            stack.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 9) });
+            if (content.Length == 0)
+                stack.Children.Add(new TextBlock { Text = "Nenhum item retornado.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)) });
+            else
+                foreach (var line in content)
+                    stack.Children.Add(new TextBlock { Text = "•  " + line, Foreground = new SolidColorBrush(Color.FromRgb(190, 207, 226)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 3) });
+            panel.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(18, 29, 47)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(39, 54, 76)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(15), Margin = new Thickness(0, 0, 0, 10), Child = stack
+            });
+        }
+
+        var os = Child(data, "OperatingSystem");
+        var cpu = Child(data, "Processors");
+        var cpuNames = cpu.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? string.Join(" • ", cpu.EnumerateArray().Select(x => ReadString(x, "Name")).Where(x => x != "—").Take(2))
+            : "Não identificado";
+        var memory = ReadLong(data, "TotalPhysicalMemoryBytes");
+        var computerName = ReadString(data, "ComputerName");
+        var domain = ReadString(data, "Domain");
+        var manufacturer = ReadString(data, "Manufacturer");
+        var model = ReadString(data, "Model");
+        var version = $"{ReadString(os, "Caption")} • build {ReadString(os, "BuildNumber")}";
+
+        var summary = new WrapPanel();
+        summary.Children.Add(MetricCard("Computador", computerName, $"{manufacturer} {model}".Trim()));
+        summary.Children.Add(MetricCard("Windows", ReadString(os, "Caption"), $"Versão {ReadString(os, "Version")} • build {ReadString(os, "BuildNumber")}"));
+        summary.Children.Add(MetricCard("Memória RAM", Bytes(memory), "Memória física instalada"));
+        summary.Children.Add(MetricCard("Domínio", domain, $"Associado ao domínio: {ReadString(data, "PartOfDomain")}"));
+        panel.Children.Add(summary);
+
+        AddSection("Processador", new[]
+        {
+            cpuNames,
+            cpu.ValueKind == System.Text.Json.JsonValueKind.Array
+                ? string.Join(" • ", cpu.EnumerateArray().Select(x => $"{ReadString(x, "NumberOfCores")} núcleos / {ReadString(x, "NumberOfLogicalProcessors")} lógicos"))
+                : "Dados não disponíveis"
         });
+
+        var disks = Child(data, "LogicalDisks");
+        AddSection("Armazenamento", disks.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? disks.EnumerateArray().Select(x => $"{ReadString(x, "DeviceID")}  {ReadString(x, "VolumeName")} • {Bytes(ReadLong(x, "FreeSpace"))} livres de {Bytes(ReadLong(x, "Size"))}")
+            : []);
+        var networks = Child(data, "NetworkAdapters");
+        AddSection("Rede", networks.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? networks.EnumerateArray().Select(x => $"{ReadString(x, "Description")} • MAC {ReadString(x, "MACAddress")} • IP {ReadString(x, "IPAddress")}")
+            : []);
+        var services = Child(data, "Services");
+        AddSection("Serviços (automáticos ou não iniciados)", services.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? services.EnumerateArray().Select(x => $"{ReadString(x, "DisplayName")} ({ReadString(x, "Name")}) • {ReadString(x, "State")} • Inicialização {ReadString(x, "StartMode")}")
+            : []);
+        var software = Child(data, "InstalledPrograms");
+        AddSection("Programas instalados", software.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? software.EnumerateArray().Select(x => $"{ReadString(x, "Name")} • {ReadString(x, "DisplayVersion")} • {ReadString(x, "Publisher")}")
+            : []);
+        var processes = Child(data, "Processes");
+        AddSection("Processos com maior uso de memória", processes.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? processes.EnumerateArray().Select(x => $"{ReadString(x, "ProcessName")} (PID {ReadString(x, "Id")}) • {Bytes(ReadLong(x, "WorkingSet64"))}")
+            : []);
+
+        Border MetricCard(string title, string value, string detail)
+        {
+            var card = new Border
+            {
+                Width = 220, Background = new SolidColorBrush(Color.FromRgb(18, 29, 47)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(39, 54, 76)),
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(14), Margin = new Thickness(0, 0, 10, 10)
+            };
+            card.Child = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = title.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(119, 148, 177)) },
+                    new TextBlock { Text = value, FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 7, 0, 2), TextWrapping = TextWrapping.Wrap },
+                    new TextBlock { Text = detail, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap }
+                }
+            };
+            return card;
+        }
     }
 
     private void ShowSecurity()

@@ -110,9 +110,9 @@ public static class RemoteInventoryClient
                     $services = @(Get-CimInstance -ClassName Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
                     $processes = @(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 50 ProcessName, Id, CPU, WorkingSet64)
                     $uninstallPaths = @(
-                        'HKLM:SoftwareMicrosoftWindowsCurrentVersionUninstall*',
-                        'HKLM:SoftwareWOW6432NodeMicrosoftWindowsCurrentVersionUninstall*',
-                        'HKCU:SoftwareMicrosoftWindowsCurrentVersionUninstall*'
+                        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
                     )
                     $software = @(foreach ($path in $uninstallPaths) {
                         Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
