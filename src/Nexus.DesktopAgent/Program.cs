@@ -50,7 +50,7 @@ internal static class Program
 
         try
         {
-            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.8.0");
+            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.9.0");
             Console.WriteLine("Modo: inventário e diagnóstico somente leitura.");
             Console.WriteLine("Coletando informações locais...");
 

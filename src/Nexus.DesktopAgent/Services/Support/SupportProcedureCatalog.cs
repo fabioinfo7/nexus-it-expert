@@ -37,7 +37,7 @@ public sealed class SupportProcedureCatalog
             "Correlacionar consumo, eventos e horário dos sintomas antes de propor alterações."),
 
         new("outlook-wont-start", "Microsoft 365", "Outlook não inicia ou fecha sozinho",
-            ["outlook", "email", "office", "microsoft365", "perfil", "pst", "ost", "inicia"],
+            ["outlook", "email", "office", "microsoft365", "perfil", "pst", "ost", "inicia", "abre"],
             ["Qual versão está instalada: Outlook clássico ou novo Outlook?",
              "Aparece alguma mensagem ou código de erro?",
              "O problema começou após atualização, mudança de perfil ou instalação de suplemento?"],
