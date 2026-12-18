@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ServiceProcess;
 using Microsoft.Win32;
 using Nexus.DesktopAgent.Models;
 
@@ -18,6 +20,7 @@ public sealed class WindowsConfigurationScanner
 
     public IReadOnlyList<ServiceInfo> CollectServices()
     {
+        var runtimeStates = CollectRuntimeServiceStates();
         var results = new List<ServiceInfo>();
         using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var services = baseKey.OpenSubKey(ServicesPath, writable: false);
@@ -39,6 +42,7 @@ public sealed class WindowsConfigurationScanner
                     service.GetValue("ImagePath") as string,
                     service.GetValue("ObjectName") as string,
                     DescribeStartupType(start),
+                    runtimeStates.TryGetValue(serviceName, out var state) ? state : "Unknown",
                     $@"HKLM\{ServicesPath}\{serviceName}"));
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
@@ -57,6 +61,34 @@ public sealed class WindowsConfigurationScanner
         ReadStartupEntries(RegistryHive.CurrentUser, RegistryView.Default, "Usuário atual", results);
         return results.OrderBy(x => x.Scope, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static Dictionary<string, string> CollectRuntimeServiceStates()
+    {
+        var states = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var service in ServiceController.GetServices())
+            {
+                using (service)
+                {
+                    try
+                    {
+                        states[service.ServiceName] = service.Status.ToString();
+                    }
+                    catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or System.ServiceProcess.TimeoutException)
+                    {
+                        states[service.ServiceName] = "Unknown";
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or UnauthorizedAccessException)
+        {
+            // Estado em execução pode ficar Unknown; a leitura das definições continua.
+        }
+
+        return states;
     }
 
     private static void ReadStartupEntries(
