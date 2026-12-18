@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private OllamaRuntimeClient? aiClient;
     private PortableOllamaRuntimeManager? portableAiRuntime;
     private string portableRuntimeMessage = "IA portátil ainda não inicializada.";
+    private bool portableRuntimeReady;
     private string selectedModel = string.Empty;
     private InventoryReport? currentReport;
     private string currentPage = "dashboard";
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
         await RefreshInventoryAsync();
         portableAiRuntime = new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
         var portableStart = await portableAiRuntime.EnsureStartedAsync();
+        portableRuntimeReady = portableStart.IsReady;
         portableRuntimeMessage = portableStart.Message;
         await RefreshAiStatusAsync();
     }
@@ -130,6 +132,14 @@ public partial class MainWindow : Window
 
     private async Task RefreshAiStatusAsync()
     {
+        if (!portableRuntimeReady)
+        {
+            aiClient?.Dispose();
+            aiClient = null;
+            selectedModel = string.Empty;
+            AiStatusText.Text = portableRuntimeMessage;
+            return;
+        }
         try
         {
             aiClient?.Dispose();
