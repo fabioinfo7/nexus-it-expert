@@ -64,7 +64,7 @@ public sealed class ScheduledTaskScanner
                     var taskFilePath = Path.Combine(
                         Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                         "System32", "Tasks",
-                        normalizedPath.TrimStart('\').Replace('\\', Path.DirectorySeparatorChar));
+                        normalizedPath.TrimStart('\\').Replace('\\', Path.DirectorySeparatorChar));
                     results.Add(new ScheduledTaskInfo(
                         normalizedPath,
                         taskId,
