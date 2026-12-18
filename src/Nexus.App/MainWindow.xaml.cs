@@ -217,7 +217,9 @@ public partial class MainWindow : Window
         };
         var registryButtons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
         var registerButton = new Button { Content = "Cadastrar computador", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 0, 8, 0) };
-        var removeButton = new Button { Content = "Remover cadastro", Style = (Style)FindResource("Primary") };
+        var removeButton = new Button { Content = "Remover cadastro", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 0, 8, 0) };
+        var checkSelectedButton = new Button { Content = "Verificar selecionado", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 0, 8, 0) };
+        var checkAllButton = new Button { Content = "Verificar todos", Style = (Style)FindResource("Primary") };
         var registryFeedback = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
         registerButton.Click += (_, _) =>
         {
@@ -241,8 +243,46 @@ public partial class MainWindow : Window
             registryFeedback.Text = "Cadastro removido. Os históricos já salvos foram preservados.";
             ReloadRegisteredComputers();
         };
+        async Task CheckComputerAsync(string target, ListBoxItem? item)
+        {
+            if (item is not null) item.Content = $"{target}  •  verificando…";
+            try
+            {
+                var result = await RemoteEndpointProbe.CheckAsync(target, TimeSpan.FromSeconds(3));
+                var state = result.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL";
+                if (item is not null) item.Content = $"{target}  •  {state}";
+                registryFeedback.Text = $"{target}: {result.Message}";
+                registryFeedback.Foreground = new SolidColorBrush(result.TcpReachable
+                    ? Color.FromRgb(77, 211, 164) : Color.FromRgb(245, 184, 90));
+            }
+            catch (Exception ex)
+            {
+                if (item is not null) item.Content = $"{target}  •  ERRO DE CONFIGURAÇÃO";
+                registryFeedback.Text = $"{target}: {ex.Message}";
+                registryFeedback.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+            }
+        }
+        checkSelectedButton.Click += async (_, _) =>
+        {
+            if (registeredList.SelectedItem is not ListBoxItem { Tag: string target } item) return;
+            checkSelectedButton.IsEnabled = false;
+            await CheckComputerAsync(target, item);
+            checkSelectedButton.IsEnabled = true;
+        };
+        checkAllButton.Click += async (_, _) =>
+        {
+            var items = registeredList.Items.OfType<ListBoxItem>()
+                .Where(x => x.Tag is string).ToArray();
+            checkAllButton.IsEnabled = false;
+            foreach (var item in items)
+                await CheckComputerAsync((string)item.Tag, item);
+            registryFeedback.Text = $"Verificação concluída: {items.Length} computador(es). Acessibilidade da porta não confirma autenticação ou permissão.";
+            checkAllButton.IsEnabled = true;
+        };
         registryButtons.Children.Add(registerButton);
         registryButtons.Children.Add(removeButton);
+        registryButtons.Children.Add(checkSelectedButton);
+        registryButtons.Children.Add(checkAllButton);
         registeredPanel.Children.Add(registeredList);
         registeredPanel.Children.Add(registryButtons);
         registeredPanel.Children.Add(registryFeedback);
@@ -340,7 +380,7 @@ public partial class MainWindow : Window
                 {
                     try
                     {
-                        var previous = historyStore.GetLatest(inventory.Target);
+                        var previous = historyStore.GetLatestBefore(inventory.Target, inventory.CollectedAt);
                         if (previous is null)
                         {
                             historyFeedback.Text = "Ainda não existe coleta anterior salva para este computador. Salve esta coleta e repita o inventário em outro momento.";
