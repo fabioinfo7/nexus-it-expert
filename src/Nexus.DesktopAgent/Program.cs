@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Nexus.DesktopAgent.Services;
+using Nexus.DesktopAgent.Services.AI;
 
 namespace Nexus.DesktopAgent;
 
@@ -12,7 +13,7 @@ internal static class Program
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    private static int Main(string[] args)
+    private static async Task<int> Main(string[] args)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -26,9 +27,12 @@ internal static class Program
             return 0;
         }
 
+        if (args.Length > 0 && (args[0] == "--ai-status" || args[0] == "--ai-models"))
+            return await RunAiCommandAsync(args[0]);
+
         try
         {
-            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.3");
+            Console.WriteLine("NEXUS IT EXPERT — Desktop Agent 0.5.0");
             Console.WriteLine("Modo: inventário e diagnóstico somente leitura.");
             Console.WriteLine("Coletando informações locais...");
 
@@ -68,9 +72,41 @@ internal static class Program
         }
     }
 
+    private static async Task<int> RunAiCommandAsync(string command)
+    {
+        using var client = new OllamaRuntimeClient();
+        var status = await client.CheckAvailabilityAsync();
+        Console.WriteLine(status.Message);
+
+        if (!status.IsAvailable)
+            return 3;
+
+        if (command == "--ai-status")
+        {
+            Console.WriteLine($"Modelos locais encontrados: {status.Models.Count}");
+            return 0;
+        }
+
+        if (status.Models.Count == 0)
+        {
+            Console.WriteLine("Nenhum modelo foi encontrado. Instale um modelo compatível separadamente.");
+            return 0;
+        }
+
+        foreach (var model in status.Models)
+        {
+            var size = model.SizeBytes is null ? "tamanho desconhecido" : $"{model.SizeBytes.Value / 1_000_000_000d:F1} GB";
+            Console.WriteLine($"- {model.Name} ({size})");
+        }
+        return 0;
+    }
+
     private static void PrintHelp()
     {
-        Console.WriteLine("Uso: NEXUSAgent.exe [--help]");
+        Console.WriteLine("Uso: NEXUSAgent.exe [--help | --ai-status | --ai-models]");
         Console.WriteLine("Sem argumentos, coleta inventário local somente leitura e grava JSON em Reports.");
+        Console.WriteLine("--ai-status  Verifica se o Ollama local está disponível.");
+        Console.WriteLine("--ai-models  Lista os modelos instalados no Ollama local.");
+        Console.WriteLine("A NEXUS não instala Ollama nem baixa modelos automaticamente.");
     }
 }

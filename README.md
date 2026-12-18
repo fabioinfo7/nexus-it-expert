@@ -4,7 +4,7 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.4.1-dev  
+**Versão:** 0.5.0-dev  
 **Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, programas, drivers, atualizações, tarefas agendadas, eventos recentes e núcleo inicial de diagnóstico baseado em regras.
 
 ### Recursos implementados no código
@@ -22,6 +22,8 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Achados incluem código estável, severidade, evidências, recomendação e confiança.
 - Correlação conservadora entre serviços automáticos atualmente parados e eventos recentes do Service Control Manager (últimas 24 horas), quando a mensagem menciona explicitamente o serviço.
 - Relatório JSON salvo localmente.
+- Cliente inicial para Ollama local: verificação de disponibilidade, listagem de modelos e chat por API HTTP local.
+- Comandos `--ai-status` e `--ai-models` para verificar a instalação do Ollama.
 - Build e testes automatizados pelo GitHub Actions em Windows.
 
 ### Como interpretar os diagnósticos
@@ -40,6 +42,14 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Entradas de inicialização são apenas listadas. O NEXUS nunca executa os comandos encontrados.
 - A consulta `Win32_QuickFixEngineering` não representa todos os canais/tipos de atualização do Windows. O scanner de tarefas consulta o cache do Agendador e não informa estado de execução, gatilhos ou próxima execução. Drivers sem metadados WMI não aparecem. Programas portáteis ou aplicativos que não registram a desinstalação no Registro podem não aparecer.
 - A compilação automatizada no GitHub não substitui a validação no seu Windows 11 real.
+
+### Integração de IA local (base inicial)
+- O cliente conversa apenas com o endpoint loopback padrão do Ollama (`127.0.0.1:11434`); endpoints remotos são rejeitados.
+- Nenhum modelo é instalado ou baixado automaticamente.
+- O cliente de chat envia somente as mensagens explicitamente fornecidas; não anexa inventário, eventos, relatórios ou credenciais.
+- A API de chat não habilita ferramentas, execução de comandos ou chamadas de função.
+- Ainda não existe interface conversacional integrada ao agente nem planejamento de tarefas por IA.
+- A seleção final do modelo depende de medir RAM, GPU/VRAM e desempenho no computador de destino.
 
 ## Segurança e privacidade
 - Não executa reparos nem altera Registro, serviços, processos, firewall ou configurações.

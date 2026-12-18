@@ -1,7 +1,14 @@
 # Segurança e limites operacionais
 
-## Estado da versão 0.4.1
+## Estado da versão 0.5.0
 O agente permanece somente leitura. Coleta inventário local, definições e estado de serviços, entradas de inicialização e uma amostra limitada de avisos/erros dos logs System e Application. O diagnóstico correlaciona eventos e estado de serviço apenas por regras explícitas e limitadas; não executa comandos nem faz chamadas de rede externas. Grava o relatório JSON localmente.
+
+## Integração local de IA
+- O cliente Ollama aceita somente HTTP em endereço loopback; hosts remotos são rejeitados.
+- Somente mensagens explicitamente fornecidas ao método de chat são transmitidas ao runtime local.
+- Inventário, logs, relatórios, credenciais e segredos não são anexados automaticamente ao prompt.
+- A integração não ativa tool calling nem execução de comandos.
+- Nenhum modelo é baixado ou instalado automaticamente.
 
 ## Dados sensíveis nos relatórios
 Logs do Windows podem incluir nomes de usuário, caminhos, nomes de computadores, identificadores de dispositivos e detalhes de aplicativos. O relatório não deve ser publicado em repositório público nem compartilhado sem revisão. A coleta atual é limitada a 75 eventos por log, dos últimos sete dias, e trunca mensagens longas.
