@@ -11,6 +11,7 @@ public sealed record InventoryReport(
     IReadOnlyList<ProcessInfo> Processes,
     IReadOnlyList<ServiceInfo> Services,
     IReadOnlyList<StartupEntryInfo> StartupEntries,
+    IReadOnlyList<InstalledProgramInfo> InstalledPrograms,
     IReadOnlyList<EventLogRecordInfo> RecentEvents,
     IReadOnlyList<DiagnosticFinding> Findings);
 
@@ -59,6 +60,15 @@ public sealed record ServiceInfo(
 public sealed record StartupEntryInfo(
     string Name,
     string Command,
+    string Scope,
+    string RegistryKeyPath);
+
+public sealed record InstalledProgramInfo(
+    string Name,
+    string? Version,
+    string? Publisher,
+    string? InstallDate,
+    string? InstallLocation,
     string Scope,
     string RegistryKeyPath);
 
