@@ -1312,7 +1312,7 @@ public partial class MainWindow : Window
     {
         string[] triggers =
         [
-            "saúde do computador", "saude do computador", "saúde do pc", "saude do pc",
+            "saúde do computador", "saude do computador", "saúde do meu computador", "saude do meu computador", "saúde do pc", "saude do pc", "verificar a saúde", "verifique a saúde", "fazer um diagnóstico", "fazer diagnostico",
             "verificar meu computador", "verifique meu computador", "verificar o computador",
             "diagnóstico do computador", "diagnostico do computador", "diagnóstico do pc",
             "diagnostico do pc", "analisar meu computador", "analise meu computador",
