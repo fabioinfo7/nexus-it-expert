@@ -32,7 +32,7 @@ public sealed class PortableOllamaModelManagerTests
 
         Assert.Equal(HttpMethod.Post, handler.Method);
         Assert.Equal("http://127.0.0.1:11434/api/pull", handler.RequestUri);
-        Assert.Contains("\\"stream\\":true", handler.RequestBody);
+        Assert.Contains("\"stream\":true", handler.RequestBody);
         Assert.Contains(updates, x => x.Percent == 25);
         Assert.Contains(updates, x => x.Status == "success");
     }
