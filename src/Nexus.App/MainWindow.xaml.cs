@@ -231,6 +231,9 @@ public partial class MainWindow : Window
         }
 
         var layout = portableAiRuntime.Layout;
+        var installation = await portableAiRuntime.InspectInstallationAsync();
+        AddInfo("Integridade do runtime portátil",
+            $"{installation.Message}\nVersão: {(installation.Version.Length > 0 ? installation.Version : "não identificada")}\nExecutável: {layout.RuntimeExecutable}\nTamanho: {installation.ExecutableSizeBytes / 1048576d:F1} MB");
         var modelPath = layout.ModelsDirectory;
         var driveRoot = Path.GetPathRoot(layout.RootDirectory);
         var freeSpace = "não identificado";
