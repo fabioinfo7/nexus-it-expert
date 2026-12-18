@@ -16,6 +16,8 @@
 - [x] 1.3 — Pré-checagens reais para procedimentos de reparo, somente leitura.
 - [x] 1.4 — Interface desktop WPF, dashboard e chat Ollama.
 - [x] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON (CI validado).
+- [x] 1.10 — Status persistente de conectividade das estações remotas (TCP 5986; CI validado).
+- [ ] 1.11 — Exportação de inventário remoto HTML/JSON e comparação entre duas coletas selecionadas (em validação).
 
 ## Próximas entregas
 - [x] 1.6 — Identidade Windows, auditoria durável e interface de solicitação de autorização (execução ainda bloqueada; CI validado).

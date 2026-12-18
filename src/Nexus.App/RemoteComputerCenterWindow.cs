@@ -74,7 +74,7 @@ public sealed class RemoteComputerCenterWindow : Window
         panel.Children.Add(snapshots);
         var compareRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         compareWith.MinWidth = 190; compareWith.Background = B("#0D1728"); compareWith.Foreground = Brushes.White; compareWith.BorderBrush = B("#25334B");
-        compare = new Button { Content = "Comparar selecionadas" }; StyleAction(compare); compare.Click += (_, _) => CompareSnapshot();
+        StyleAction(compare); compare.Click += (_, _) => CompareSnapshot();
         DockPanel.SetDock(compare, Dock.Right); compareRow.Children.Add(compare); compareRow.Children.Add(compareWith); panel.Children.Add(compareRow);
         exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
         scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
@@ -140,7 +140,9 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private void ShowDetails()
     {
-        details.Children.Clear(); snapshots.Items.Clear(); if (Target is not string t) return;
+        details.Children.Clear(); snapshots.Items.Clear(); compareWith.Items.Clear();
+        exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
+        if (Target is not string t) return;
         AddDetail("Computador", t);
         if (statuses.Get(t) is { } status)
         {
