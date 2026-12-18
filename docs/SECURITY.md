@@ -1,7 +1,7 @@
 # Segurança e limites operacionais
 
-## Estado da versão 0.2
-O agente é somente leitura. Coleta inventário local, definições e estado de serviços, entradas de inicialização e uma amostra limitada de avisos/erros dos logs System e Application. Grava o relatório JSON localmente e não faz chamadas de rede externas.
+## Estado da versão 0.4.1
+O agente permanece somente leitura. Coleta inventário local, definições e estado de serviços, entradas de inicialização e uma amostra limitada de avisos/erros dos logs System e Application. O diagnóstico correlaciona eventos e estado de serviço apenas por regras explícitas e limitadas; não executa comandos nem faz chamadas de rede externas. Grava o relatório JSON localmente.
 
 ## Dados sensíveis nos relatórios
 Logs do Windows podem incluir nomes de usuário, caminhos, nomes de computadores, identificadores de dispositivos e detalhes de aplicativos. O relatório não deve ser publicado em repositório público nem compartilhado sem revisão. A coleta atual é limitada a 75 eventos por log, dos últimos sete dias, e trunca mensagens longas.

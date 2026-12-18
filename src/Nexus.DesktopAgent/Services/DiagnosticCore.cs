@@ -9,18 +9,24 @@ namespace Nexus.DesktopAgent.Services;
 public sealed class DiagnosticCore
 {
     private const int RepeatedErrorThreshold = 3;
+    private static readonly HashSet<long> ServiceControlFailureEventIds =
+    [
+        7000, 7001, 7009, 7011, 7023, 7024, 7031, 7034
+    ];
 
     public IReadOnlyList<DiagnosticFinding> Analyze(
         IReadOnlyList<StartupEntryInfo> startupEntries,
         IReadOnlyList<ScheduledTaskInfo> scheduledTasks,
         IReadOnlyList<DriverInfo> drivers,
-        IReadOnlyList<EventLogRecordInfo> recentEvents)
+        IReadOnlyList<EventLogRecordInfo> recentEvents,
+        IReadOnlyList<ServiceInfo>? services = null)
     {
         var findings = new List<DiagnosticFinding>();
         AnalyzeStartupEntries(startupEntries, findings);
         AnalyzeScheduledTasks(scheduledTasks, findings);
         AnalyzeDrivers(drivers, findings);
         AnalyzeRepeatedErrors(recentEvents, findings);
+        AnalyzeServiceFailures(services ?? [], recentEvents, findings);
 
         return findings
             .OrderByDescending(x => SeverityRank(x.Severity))
@@ -136,6 +142,59 @@ public sealed class DiagnosticCore
                 samples.Select(x => $"{x.TimeGenerated:O} — {x.LogName}/{x.Source} — ID {x.EventId}: {Truncate(x.Message, 240)}").ToArray(),
                 "Medium"));
         }
+    }
+
+    private static void AnalyzeServiceFailures(
+        IEnumerable<ServiceInfo> services,
+        IReadOnlyList<EventLogRecordInfo> events,
+        ICollection<DiagnosticFinding> findings)
+    {
+        var cutoff = DateTimeOffset.Now.AddHours(-24);
+
+        foreach (var service in services.Where(x =>
+                     string.Equals(x.StartupType, "Automatic", StringComparison.OrdinalIgnoreCase) &&
+                     string.Equals(x.RuntimeStatus, "Stopped", StringComparison.OrdinalIgnoreCase)))
+        {
+            var serviceEvents = events
+                .Where(x =>
+                    string.Equals(x.LogName, "System", StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(x.Source, "Service Control Manager", StringComparison.OrdinalIgnoreCase) &&
+                    ServiceControlFailureEventIds.Contains(x.EventId) &&
+                    x.TimeGenerated >= cutoff &&
+                    MessageMentionsService(x.Message, service))
+                .OrderByDescending(x => x.TimeGenerated)
+                .Take(3)
+                .ToArray();
+
+            if (serviceEvents.Length == 0)
+                continue;
+
+            var serviceLabel = service.DisplayName ?? service.Name;
+            findings.Add(new DiagnosticFinding(
+                "SERVICE-START-FAILURE-CORRELATED",
+                "Warning",
+                $"Possível falha recente relacionada ao serviço {serviceLabel}",
+                $"O serviço está configurado para inicialização automática e foi encontrado parado na coleta. Também existem eventos recentes do Service Control Manager que mencionam esse serviço. A correlação temporal e textual justifica investigação, mas não prova que o estado atual seja causado por esses eventos.",
+                "Confira os detalhes dos eventos, dependências, conta de serviço e caminho do executável. Não altere nem reinicie o serviço sem avaliar o impacto.",
+                new[]
+                {
+                    $"Serviço: {service.Name} ({serviceLabel})",
+                    $"Inicialização: {service.StartupType}; estado observado: {service.RuntimeStatus}",
+                    $"Registro: {service.RegistryKeyPath}"
+                }.Concat(serviceEvents.Select(x =>
+                    $"{x.TimeGenerated:O} — ID {x.EventId}: {Truncate(x.Message, 240)}")).ToArray(),
+                "Medium"));
+        }
+    }
+
+    private static bool MessageMentionsService(string message, ServiceInfo service)
+    {
+        if (string.IsNullOrWhiteSpace(message))
+            return false;
+
+        return message.Contains(service.Name, StringComparison.OrdinalIgnoreCase) ||
+               (!string.IsNullOrWhiteSpace(service.DisplayName) &&
+                message.Contains(service.DisplayName, StringComparison.OrdinalIgnoreCase));
     }
 
     private static string Truncate(string value, int maximumLength) =>

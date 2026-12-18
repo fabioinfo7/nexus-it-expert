@@ -28,6 +28,10 @@ A IA não recebe acesso irrestrito ao terminal. Ela solicita operações por con
 - Knowledge Base: procedimentos documentados e fontes confiáveis.
 - Report Engine: relatórios locais e rastreáveis.
 
+## Diagnóstico baseado em evidências
+
+O Diagnostic Core aplica regras transparentes ao inventário. A correlação de falha de serviço exige: inicialização configurada como automática, estado observado como parado, evento recente do log System originado pelo Service Control Manager, ID de evento em uma lista explícita de falhas e mensagem que mencione o nome ou nome de exibição do serviço. A janela atual é de 24 horas. Ausência de correspondência não prova ausência de falha; presença de correspondência não prova causa raiz. O mecanismo não altera serviços.
+
 ## Primeira fatia funcional
 
 A versão 0.1 implementa apenas inventário local e verificações diagnósticas não invasivas. A interface conversacional, IA, reparos, operações administrativas, acesso remoto e backup serão integrados por etapas, sem simular funcionalidades inexistentes.

@@ -26,7 +26,7 @@ public sealed class SystemInventoryService
         var scheduledTasks = taskScanner.Collect();
         var recentEvents = eventScanner.CollectRecentWarningsAndErrors();
         var diagnosticFindings = new DiagnosticCore().Analyze(
-            startupEntries, scheduledTasks, drivers, recentEvents);
+            startupEntries, scheduledTasks, drivers, recentEvents, services);
 
         return new InventoryReport(
             Product: "NEXUS IT EXPERT",

@@ -4,7 +4,7 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 
 ## Estado atual
 
-**Versão:** 0.4.0-dev  
+**Versão:** 0.4.1-dev  
 **Entrega:** inventário local de hardware, Windows, discos, rede, processos, serviços, programas, drivers, atualizações, tarefas agendadas, eventos recentes e núcleo inicial de diagnóstico baseado em regras.
 
 ### Recursos implementados no código
@@ -20,6 +20,7 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Diagnóstico inicial de espaço livre em disco.
 - Núcleo de diagnóstico com regras transparentes para erros recorrentes, entradas de inicialização com executável explicitamente identificável ausente, tarefas sem arquivo de definição e drivers reportados como não assinados.
 - Achados incluem código estável, severidade, evidências, recomendação e confiança.
+- Correlação conservadora entre serviços automáticos atualmente parados e eventos recentes do Service Control Manager (últimas 24 horas), quando a mensagem menciona explicitamente o serviço.
 - Relatório JSON salvo localmente.
 - Build e testes automatizados pelo GitHub Actions em Windows.
 
@@ -29,8 +30,9 @@ Assistente portátil de suporte, diagnóstico e administração de Windows. O ag
 - Entradas de inicialização só são verificadas quando o caminho do executável é absoluto e pode ser identificado sem ambiguidade.
 - Uma tarefa sem arquivo correspondente pode refletir cache desatualizado.
 - Um driver reportado como não assinado merece revisão, mas não é automaticamente malicioso.
-- Serviços parados não são classificados automaticamente como defeituosos: muitos são acionados sob demanda ou por gatilhos.
+- Serviços parados não são classificados automaticamente como defeituosos: muitos são acionados sob demanda ou por gatilhos. O alerta de serviço exige também evento recente compatível do Service Control Manager, correspondência textual com o serviço e estado parado observado.
 - Confiança expressa a força da regra e da evidência disponível, não uma probabilidade estatística calibrada.
+- A correlação de serviços usa uma janela de 24 horas e IDs conhecidos de falha do Service Control Manager; diferenças de idioma ou formato das mensagens podem impedir a correspondência.
 
 ### Limites importantes
 - A coleta de eventos é limitada a System e Application; não substitui uma análise forense completa.

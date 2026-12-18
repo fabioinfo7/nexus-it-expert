@@ -88,4 +88,49 @@ public sealed class DiagnosticCoreTests
 
         Assert.Empty(_core.Analyze([entry], [], [], []));
     }
+
+    [Fact]
+    public void Analyze_CorrelatesRecentServiceControlManagerFailureWithStoppedAutomaticService()
+    {
+        var service = new ServiceInfo(
+            "NexusExampleSvc", "NEXUS Example Service", null, null,
+            "Automatic", "Stopped", @"HKLM\SYSTEM\CurrentControlSet\Services\NexusExampleSvc");
+        var eventRecord = new EventLogRecordInfo(
+            "System", DateTimeOffset.Now.AddMinutes(-10), "Error", 7000,
+            "Service Control Manager",
+            "The NEXUS Example Service service failed to start due to the following error.");
+
+        var findings = _core.Analyze([], [], [], [eventRecord], [service]);
+
+        var finding = Assert.Single(findings);
+        Assert.Equal("SERVICE-START-FAILURE-CORRELATED", finding.Code);
+        Assert.Equal("Medium", finding.Confidence);
+        Assert.Contains(finding.Evidence!, x => x.Contains("7000"));
+    }
+
+    [Fact]
+    public void Analyze_DoesNotInferServiceFailureFromStoppedStatusAlone()
+    {
+        var service = new ServiceInfo(
+            "NexusExampleSvc", "NEXUS Example Service", null, null,
+            "Automatic", "Stopped", @"HKLM\SYSTEM\CurrentControlSet\Services\NexusExampleSvc");
+
+        Assert.Empty(_core.Analyze([], [], [], [], [service]));
+    }
+
+    [Fact]
+    public void Analyze_DoesNotCorrelateOldOrUnrelatedServiceEvents()
+    {
+        var service = new ServiceInfo(
+            "NexusExampleSvc", "NEXUS Example Service", null, null,
+            "Automatic", "Stopped", @"HKLM\SYSTEM\CurrentControlSet\Services\NexusExampleSvc");
+        var oldEvent = new EventLogRecordInfo(
+            "System", DateTimeOffset.Now.AddDays(-2), "Error", 7000,
+            "Service Control Manager", "NEXUS Example Service failed to start.");
+        var unrelatedEvent = new EventLogRecordInfo(
+            "System", DateTimeOffset.Now.AddMinutes(-5), "Error", 7000,
+            "Service Control Manager", "Another service failed to start.");
+
+        Assert.Empty(_core.Analyze([], [], [], [oldEvent, unrelatedEvent], [service]));
+    }
 }
