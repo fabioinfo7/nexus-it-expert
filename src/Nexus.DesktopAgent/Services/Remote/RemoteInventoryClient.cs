@@ -94,10 +94,10 @@ public static class RemoteInventoryClient
     public static string BuildReadOnlyScript(string host)
     {
         var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
-        return $$$"""
+        var script = """
             $ErrorActionPreference = 'Stop'
             $ProgressPreference = 'SilentlyContinue'
-            $target = '{{{safeHost}}}'
+            $target = '__NEXUS_TARGET__'
             $session = $null
             try {
                 $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
@@ -148,6 +148,7 @@ public static class RemoteInventoryClient
                 if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
             }
             """;
+        return script.Replace("__NEXUS_TARGET__", safeHost, StringComparison.Ordinal);
     }
 
     private static async Task<string> ReadBoundedAsync(
