@@ -15,7 +15,7 @@
 - [x] 1.2 — Planejamento tipado de reparos em modo dry-run.
 - [x] 1.3 — Pré-checagens reais para procedimentos de reparo, somente leitura.
 - [x] 1.4 — Interface desktop WPF, dashboard e chat Ollama.
-- [x] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON.
+- [ ] 1.5 — Diagnóstico detalhado, histórico local e exportação HTML/JSON (em validação).
 
 ## Próximas entregas
 - [ ] 1.6 — Fluxo local autenticado de aprovação e execução controlada das primeiras operações.
