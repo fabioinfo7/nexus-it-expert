@@ -1942,7 +1942,7 @@ public partial class MainWindow : Window
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
-    private void VoiceToggle_Click(object sender, RoutedEventArgs e)
+    private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
     {
         if (voiceSessionActive)
         {
@@ -1954,19 +1954,35 @@ public partial class MainWindow : Window
             return;
         }
 
+        var modelPath = Path.Combine(AppContext.BaseDirectory, "Data", "AI", "Speech", "ggml-base.bin");
+        if (!File.Exists(modelPath) &&
+            MessageBox.Show(this,
+                "Para reconhecer português brasileiro sem enviar áudio à internet, a AURIX precisa baixar o modelo Whisper local (aprox. 150 MB). O arquivo ficará no SSD e será reutilizado nas próximas vezes. Continuar?",
+                "AURIX — Modelo local de voz", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        VoiceToggleButton.IsEnabled = false;
+        VoiceToggleButton.Content = "Preparando voz…";
+        voiceSessionActive = true;
         try
         {
-            voiceSessionActive = true;
-            voiceInteraction.StartListening();
+            if (!File.Exists(modelPath))
+                await voiceInteraction.PrepareModelAsync(modelPath);
+
+            await voiceInteraction.StartListeningAsync(modelPath);
             VoiceToggleButton.Content = "🎙 Voz ativa";
-            VoiceStatusText.Text = "Microfone ativo • fale naturalmente em português.";
+            VoiceStatusText.Text = "Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar.";
         }
         catch (Exception ex)
         {
             voiceSessionActive = false;
             VoiceToggleButton.Content = "🎙 Iniciar voz";
-            VoiceStatusText.Text = "Não foi possível iniciar o microfone.";
-            AddChatMessage($"Não consegui ativar o reconhecimento de voz: {ex.Message}", false);
+            VoiceStatusText.Text = "Não foi possível iniciar a voz.";
+            AddChatMessage($"Não consegui preparar o reconhecimento local de voz: {ex.Message}", false);
+        }
+        finally
+        {
+            VoiceToggleButton.IsEnabled = true;
         }
     }
 
