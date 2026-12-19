@@ -595,8 +595,8 @@ public partial class MainWindow : Window
                         .OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToArray());
                     status.Text = files.Length == 0
                         ? $"Nenhum arquivo GGUF encontrado em {scanLayout.ModelsDirectory}. Copie os arquivos .gguf para essa pasta e tente novamente. Para registrar/carregar os modelos, primeiro prepare o runtime portátil."
-                        : $"Foram encontrados {files.Length} arquivo(s) GGUF. O runtime ainda não está pronto para registrá-los. Prepare o runtime e execute a varredura novamente.\\n\\n" +
-                          string.Join("\\n", files.Select(file => "• " + Path.GetRelativePath(scanLayout.ModelsDirectory, file)));
+                        : $"Foram encontrados {files.Length} arquivo(s) GGUF. O runtime ainda não está pronto para registrá-los. Prepare o runtime e execute a varredura novamente.\n\n" +
+                          string.Join("\n", files.Select(file => "• " + Path.GetRelativePath(scanLayout.ModelsDirectory, file)));
                 }
                 catch (Exception ex) { status.Text = $"Falha ao verificar a pasta de modelos: {ex.Message}"; }
                 finally { scanUnavailable.IsEnabled = true; }
@@ -953,7 +953,7 @@ public partial class MainWindow : Window
                             // /api/create pode devolver uma sequência NDJSON; valide cada evento
                             // e só considere importado quando o Ollama confirmar status=success.
                             var createConfirmed = false;
-                            foreach (var line in responseText.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            foreach (var line in responseText.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                             {
                                 using var result = JsonDocument.Parse(line);
                                 if (result.RootElement.TryGetProperty("error", out var error))
