@@ -11,7 +11,7 @@
     <Product>AURIX AI</Product>
     <AssemblyTitle>AURIX AI — IT Support Platform</AssemblyTitle>
     <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
-    <Version>1.35.0</Version>
+    <Version>1.36.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PdfPig" Version="0.1.9" />
