@@ -89,26 +89,6 @@ internal static class RemotePowerShellTransport
 
                 if ($null -eq $data) {
                     try {
-                        $invoke = @{
-                            ComputerName = $target
-                            Authentication = 'Negotiate'
-                            ArgumentList = @($target)
-                            ErrorAction = 'Stop'
-                            ScriptBlock = {
-                                param($target)
-            __AURIX_WINRM_QUERY__
-                            }
-                        }
-                        if ($credential) { $invoke.Credential = $credential }
-                        $data = Invoke-Command @invoke
-                        $transport = 'WinRM-HTTP'
-                    } catch {
-                        $connectionFailures.Add('WinRM HTTP: ' + $_.Exception.Message)
-                    }
-                }
-
-                if ($null -eq $data) {
-                    try {
                         $dcomOptions = New-CimSessionOption -Protocol Dcom
                         if ($credential) {
                             $cimSession = New-CimSession -ComputerName $target -Credential $credential -SessionOption $dcomOptions -ErrorAction Stop
