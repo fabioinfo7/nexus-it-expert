@@ -16,6 +16,29 @@ public sealed class RemoteEndpointProbeTests
     }
 
     [Theory]
+    [InlineData("N06-1VZWQ23-D")]
+    [InlineData("PC-FINANCEIRO")]
+    [InlineData("pc01.corp.example")]
+    [InlineData("pc-01.subdominio.corp.example")]
+    public void NormalizeAndValidateTarget_AcceptsSingleLabelNetBiosAndDnsNames(string target)
+    {
+        Assert.Equal(target, RemoteEndpointProbe.NormalizeAndValidateTarget(target));
+    }
+
+    [Theory]
+    [InlineData("https://pc01")]
+    [InlineData("pc01:5985")]
+    [InlineData("pc01/path")]
+    [InlineData("user@pc01")]
+    [InlineData("-pc01")]
+    [InlineData("pc01-")]
+    [InlineData("pc..example")]
+    public void NormalizeAndValidateTarget_RejectsMalformedComputerNames(string target)
+    {
+        Assert.Throws<ArgumentException>(() => RemoteEndpointProbe.NormalizeAndValidateTarget(target));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("https://pc01")]
