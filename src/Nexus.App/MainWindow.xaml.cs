@@ -56,6 +56,7 @@ public partial class MainWindow : Window
     private bool lastInventoryCollectionSucceeded;
     private long actionFeedbackSequence;
     private Action<OllamaPullProgress>? modelPullUiUpdate;
+    private Func<Task>? modelPullCompletedUiUpdate;
 
     public MainWindow()
     {
@@ -866,37 +867,64 @@ public partial class MainWindow : Window
 
         pullButton.Click += async (_, _) =>
         {
+            if (activeModelPullRunning)
+            {
+                feedback.Text = $"Já existe um download em andamento: {activeModelPullName}. Ele continuará em segundo plano.";
+                return;
+            }
+
             var name = modelInput.Text.Trim();
             if (!PortableOllamaModelManager.IsValidModelName(name))
             {
                 feedback.Text = "Identificador inválido. Informe um nome de modelo Ollama, não uma URL ou caminho.";
                 return;
             }
-            if (MessageBox.Show(this, $"Baixar '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "AURIX — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return;
-            if (activeModelPullRunning)
+
+            if (MessageBox.Show(this, $"Baixar ou atualizar '{name}' para a pasta portátil no SSD? O Ollama reutiliza as camadas que já estiverem completas.", "AURIX — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             {
-                feedback.Text = $"Já existe um download em andamento: {activeModelPullName}. Ele continuará em segundo plano.";
+                feedback.Text = "Download cancelado. Nenhum arquivo foi alterado.";
                 return;
             }
-            activeModelPullName = name;
-            activeModelPullPercent = 0;
-            activeModelPullStatus = "Conectando ao runtime portátil…";
-            progressBar.Value = 0;
-            feedback.Text = activeModelPullStatus;
-            pullButton.IsEnabled = false;
-            pullButton.Content = "Download em andamento…";
-            modelPullUiUpdate = p =>
+
+            try
             {
-                if (p.Percent is double percent) activeModelPullPercent = percent;
-                activeModelPullStatus = p.Percent is double value
-                    ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB"
-                    : p.Status;
-                progressBar.Value = activeModelPullPercent;
-                feedback.Text = $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}";
-            };
-            StartModelPull(name, modelPath);
+                EnsureModelManager();
+                activeModelPullName = name;
+                activeModelPullPercent = 0;
+                activeModelPullStatus = "Solicitação aceita. Conectando ao runtime Ollama portátil…";
+                progressBar.Value = 0;
+                progressBar.IsIndeterminate = true;
+                feedback.Text = activeModelPullStatus;
+                pullButton.IsEnabled = false;
+                pullButton.Content = "Conectando ao Ollama…";
+                modelPullUiUpdate = p =>
+                {
+                    if (p.Percent is double percent) activeModelPullPercent = percent;
+                    activeModelPullStatus = p.Percent is double value
+                        ? $"{p.Status} • {value:F1}% • {(p.CompletedBytes ?? 0) / 1048576d:F0} / {(p.TotalBytes ?? 0) / 1048576d:F0} MB"
+                        : p.Status;
+                    progressBar.IsIndeterminate = p.Percent is null;
+                    progressBar.Value = activeModelPullPercent;
+                    feedback.Text = activeModelPullRunning
+                        ? $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}"
+                        : activeModelPullStatus;
+                    pullButton.IsEnabled = !activeModelPullRunning;
+                    pullButton.Content = activeModelPullRunning ? "Download em andamento…" : "Baixar modelo selecionado";
+                };
+                StartModelPull(name, modelPath);
+            }
+            catch (Exception ex)
+            {
+                activeModelPullRunning = false;
+                activeModelPullStatus = $"Não foi possível iniciar o download: {ex.Message}";
+                feedback.Text = activeModelPullStatus;
+                progressBar.IsIndeterminate = false;
+                pullButton.IsEnabled = true;
+                pullButton.Content = "Baixar modelo selecionado";
+            }
         };
+
+        modelPullCompletedUiUpdate = ReloadModelsAsync;
 
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
         scanFolderButton.Click += async (_, _) =>
@@ -1134,6 +1162,13 @@ public partial class MainWindow : Window
         {
             activeModelPullRunning = false;
             activeModelPullTask = null;
+            modelPullUiUpdate?.Invoke(new OllamaPullProgress(activeModelPullStatus, null, null, null));
+            if (modelPullCompletedUiUpdate is not null)
+            {
+                try { await modelPullCompletedUiUpdate(); }
+                catch (Exception ex) { activeModelPullStatus += $" A lista não pôde ser atualizada automaticamente: {ex.Message}"; }
+                modelPullUiUpdate?.Invoke(new OllamaPullProgress(activeModelPullStatus, null, null, null));
+            }
         }
     }
 
