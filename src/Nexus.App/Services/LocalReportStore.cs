@@ -147,4 +147,8 @@ small,.muted{color:#607086}li{margin:6px 0}footer{margin-top:32px;color:#607086;
     }
 }
 
-public sealed record StoredReport(string Path, DateTimeOffset CollectedAt, string ComputerName, int FindingCount, string OperatingSystem);\n\npublic sealed record DiagnosticRecurrence(\n    string Key, string Type, string Title, int SnapshotCount, int TotalOccurrences,\n    DateTimeOffset FirstSeen, DateTimeOffset LastSeen);
+public sealed record StoredReport(string Path, DateTimeOffset CollectedAt, string ComputerName, int FindingCount, string OperatingSystem);
+
+public sealed record DiagnosticRecurrence(
+    string Key, string Type, string Title, int SnapshotCount, int TotalOccurrences,
+    DateTimeOffset FirstSeen, DateTimeOffset LastSeen);
