@@ -1,4 +1,4 @@
-name: NEXUS portable package
+name: AURIX portable package
 
 on:
   push:
@@ -53,23 +53,23 @@ jobs:
         shell: pwsh
         run: |
           $rid = "${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}"
-          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\NEXUS-Portable"
-          if (-not (Test-Path (Join-Path $package "NEXUS.exe"))) { throw "NEXUS.exe ausente no pacote." }
-          if (-not (Test-Path (Join-Path $package "NEXUSAgent.exe"))) { throw "NEXUSAgent.exe ausente no pacote." }
-          $zip = Join-Path $env:GITHUB_WORKSPACE "NEXUS-Portable-$rid.zip"
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\AURIX-Portable"
+          if (-not (Test-Path (Join-Path $package "AURIX.exe"))) { throw "AURIX.exe ausente no pacote." }
+          if (-not (Test-Path (Join-Path $package "AURIXAgent.exe"))) { throw "AURIXAgent.exe ausente no pacote." }
+          $zip = Join-Path $env:GITHUB_WORKSPACE "AURIX-Portable-$rid.zip"
           Compress-Archive -Path (Join-Path $package "*") -DestinationPath $zip -CompressionLevel Optimal
           $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          Set-Content -LiteralPath "$zip.sha256" -Value "$hash  NEXUS-Portable-$rid.zip" -Encoding ASCII
+          Set-Content -LiteralPath "$zip.sha256" -Value "$hash  AURIX-Portable-$rid.zip" -Encoding ASCII
           Write-Host "Pacote: $zip"
           Write-Host "SHA-256: $hash"
 
       - name: Upload portable package
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-Portable-${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}-${{ github.sha }}
+          name: AURIX-Portable-${{ github.event_name == 'workflow_dispatch' && inputs.runtime_identifier || 'win-x64' }}-${{ github.sha }}
           path: |
-            NEXUS-Portable-*.zip
-            NEXUS-Portable-*.zip.sha256
+            AURIX-Portable-*.zip
+            AURIX-Portable-*.zip.sha256
           if-no-files-found: error
           compression-level: 0
           retention-days: 14

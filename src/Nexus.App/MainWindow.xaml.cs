@@ -113,10 +113,10 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or UnauthorizedAccessException or OperationCanceledException) { }
 
-        var agentPath = Path.Combine(AppContext.BaseDirectory, "NEXUSAgent.exe");
+        var agentPath = Path.Combine(AppContext.BaseDirectory, "AURIXAgent.exe");
         if (!File.Exists(agentPath))
         {
-            AgentStatusText.Text = "Agente local não encontrado na pasta da NEXUS.";
+            AgentStatusText.Text = "Agente local não encontrado na pasta da AURIX.";
             return;
         }
 
@@ -142,7 +142,7 @@ public partial class MainWindow : Window
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            WriteAgentLog("NEXUS", $"Iniciando agente: {agentPath}");
+            WriteAgentLog("AURIX", $"Iniciando agente: {agentPath}");
             ownedAgentProcess = Process.Start(startInfo);
             ownedAgentProcess?.OutputDataReceived += (_, e) => WriteAgentLog("STDOUT", e.Data);
             ownedAgentProcess?.ErrorDataReceived += (_, e) => WriteAgentLog("STDERR", e.Data);
@@ -275,9 +275,9 @@ public partial class MainWindow : Window
 
     private async Task<InventoryReport> CollectInventoryFromAgentAsync()
     {
-        var agentPath = Path.Combine(AppContext.BaseDirectory, "NEXUSAgent.exe");
+        var agentPath = Path.Combine(AppContext.BaseDirectory, "AURIXAgent.exe");
         if (!File.Exists(agentPath))
-            throw new FileNotFoundException("NEXUSAgent.exe não foi encontrado ao lado do NEXUS.exe.", agentPath);
+            throw new FileNotFoundException("AURIXAgent.exe não foi encontrado ao lado do AURIX.exe.", agentPath);
 
         using var process = new Process
         {
@@ -378,7 +378,7 @@ public partial class MainWindow : Window
         DashboardPage.Visibility = page == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ChatPage.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
         PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" or "remote" or "ai-models" ? Visibility.Visible : Visibility.Collapsed;
-        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "NEXUS AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", "remote" => "Gerenciador remoto", "ai-models" => "Central de modelos de IA", _ => "NEXUS" };
+        PageTitle.Text = page switch { "dashboard" => "Visão geral", "chat" => "AURIX AI", "diagnostics" => "Diagnóstico", "repairs" => "Reparos e ações", "history" => "Histórico", "reports" => "Relatórios", "security" => "Segurança e autorização", "remote" => "Gerenciador remoto", "ai-models" => "Central de modelos de IA", _ => "AURIX" };
         PlaceholderTitle.Text = PageTitle.Text;
         PlaceholderContent.Children.Clear();
         if (page == "diagnostics") ShowDiagnostics();
@@ -398,17 +398,17 @@ public partial class MainWindow : Window
     private async Task ShowAiModelsAsync()
     {
         PlaceholderTitle.Text = "Central de modelos de IA";
-        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela NEXUS. Todos os modelos ficam exclusivamente em Data\\AI\\Models, dentro da pasta da NEXUS. O caminho completo é exibido abaixo.";
+        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela AURIX. Todos os modelos ficam exclusivamente em Data\\AI\\Models, dentro da pasta da AURIX. O caminho completo é exibido abaixo.";
         if (!portableRuntimeReady || portableAiRuntime is null)
         {
-            AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA NEXUS não utilizará uma instalação Ollama encontrada no Windows.");
+            AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA AURIX não utilizará uma instalação Ollama encontrada no Windows.");
             var prepare = new Button { Content = "Preparar runtime oficial no SSD", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 12, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
             var status = new TextBlock { Text = "O download pode ultrapassar 1 GB. O pacote será validado por SHA-256 antes da extração.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) };
             PlaceholderContent.Children.Add(prepare);
             PlaceholderContent.Children.Add(status);
             prepare.Click += async (_, _) =>
             {
-                if (MessageBox.Show(this, "Baixar o runtime oficial Ollama para o SSD externo? O pacote pode ocupar mais de 1 GB. Nada será instalado no Windows.", "NEXUS — Preparar runtime portátil", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                if (MessageBox.Show(this, "Baixar o runtime oficial Ollama para o SSD externo? O pacote pode ocupar mais de 1 GB. Nada será instalado no Windows.", "AURIX — Preparar runtime portátil", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 prepare.IsEnabled = false;
                 using var downloadClient = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
                 try
@@ -453,7 +453,7 @@ public partial class MainWindow : Window
 
         AddInfo("Pasta exclusiva dos modelos de IA", $"CAMINHO COMPLETO:\\n{modelPath}\\n\\nOs arquivos de modelos serão armazenados nesta pasta, independentemente de o aplicativo estar no SSD externo ou em outra unidade.\\nEspaço disponível: {freeSpace}\\nRuntime portátil: {layout.RuntimeExecutable}");
         var openModelsFolder = new Button { Content = "Abrir pasta dos modelos", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 14) };
-        openModelsFolder.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = modelPath, UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(this, $"Não foi possível abrir a pasta: {ex.Message}", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
+        openModelsFolder.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = modelPath, UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(this, $"Não foi possível abrir a pasta: {ex.Message}", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); } };
         PlaceholderContent.Children.Add(openModelsFolder);
         var hardware = new WindowsAiHardwareScanner().Collect();
         var gpuText = hardware.Gpus.Count == 0 ? "GPU não identificada" : string.Join("; ", hardware.Gpus.Select(g =>
@@ -546,7 +546,7 @@ public partial class MainWindow : Window
                 feedback.Text = "Identificador inválido. Informe um nome de modelo Ollama, não uma URL ou caminho.";
                 return;
             }
-            if (MessageBox.Show(this, $"Baixar o modelo '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "NEXUS — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (MessageBox.Show(this, $"Baixar o modelo '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "AURIX — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             if (activeModelPullRunning)
             {
@@ -1095,7 +1095,7 @@ public partial class MainWindow : Window
     private void ShowSecurity()
     {
         PlaceholderTitle.Text = "Central de segurança e autorização";
-        PlaceholderDescription.Text = "A NEXUS identifica o operador Windows e registra solicitações locais de autorização. Nesta versão, confirmar uma solicitação NÃO libera nem executa reparos.";
+        PlaceholderDescription.Text = "A AURIX identifica o operador Windows e registra solicitações locais de autorização. Nesta versão, confirmar uma solicitação NÃO libera nem executa reparos.";
         var identity = securityAudit.GetCurrentIdentity();
         AddInfo("Operador desta sessão", $"{identity.DisplayName}\\nSID: {identity.Sid ?? "Não disponível"}\\nComputador: {Environment.MachineName}");
         AddInfo("Proteção atual", "Execução de reparos: BLOQUEADA. Operações Restricted: BLOQUEADAS. A confirmação abaixo registra somente uma intenção auditável; não cria grant, não chama ferramentas e não altera o Windows.");
@@ -1120,16 +1120,16 @@ public partial class MainWindow : Window
         {
             var identity = securityAudit.GetCurrentIdentity();
             var message = $"Operação: {title}\\nComputador-alvo: {Environment.MachineName} (local)\\nOperador: {identity.DisplayName}\\n\\nImpacto previsto:\\n{impact}\\n\\nCONFIRMAR registra apenas a solicitação na auditoria. Não aprova nem executa a operação.";
-            if (MessageBox.Show(this, message, "NEXUS — Solicitação de autorização", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (MessageBox.Show(this, message, "AURIX — Solicitação de autorização", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             try
             {
                 securityAudit.RecordRequest(operationId, title, Environment.MachineName, impact, sessionId);
-                MessageBox.Show(this, "Solicitação registrada na auditoria local. Nenhuma autorização de execução foi emitida e nenhuma alteração foi realizada.", "NEXUS — Registro concluído", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, "Solicitação registrada na auditoria local. Nenhuma autorização de execução foi emitida e nenhuma alteração foi realizada.", "AURIX — Registro concluído", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, $"Não foi possível registrar a solicitação: {ex.Message}", "NEXUS — Auditoria", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(this, $"Não foi possível registrar a solicitação: {ex.Message}", "AURIX — Auditoria", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         };
         PlaceholderContent.Children.Add(button);
@@ -1221,7 +1221,7 @@ public partial class MainWindow : Window
             if (list.SelectedItem is not FindingItem selected) return;
             var item = currentReport.Findings.FirstOrDefault(x => x.Code == selected.Code && x.Title == selected.Title);
             if (item is null) return;
-            detail.Text = $"{item.Title}\n\nCódigo: {item.Code}\nSeveridade: {item.Severity}\nConfiança: {item.Confidence}\n\nAnálise:\n{item.Details}\n\nRecomendação:\n{item.Recommendation}\n\nEvidências:\n• {string.Join("\n• ", item.Evidence ?? [])}\n\nA NEXUS apresenta hipóteses e sinais observados; a recomendação não executa nenhuma alteração.";
+            detail.Text = $"{item.Title}\n\nCódigo: {item.Code}\nSeveridade: {item.Severity}\nConfiança: {item.Confidence}\n\nAnálise:\n{item.Details}\n\nRecomendação:\n{item.Recommendation}\n\nEvidências:\n• {string.Join("\n• ", item.Evidence ?? [])}\n\nA AURIX apresenta hipóteses e sinais observados; a recomendação não executa nenhuma alteração.";
         };
         PlaceholderContent.Children.Add(list);
         PlaceholderContent.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)), BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16), Child = detail });
@@ -1291,9 +1291,9 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            Title = "Salvar relatório técnico NEXUS",
+            Title = "Salvar relatório técnico AURIX",
             Filter = "Relatório HTML (*.html)|*.html|Relatório JSON (*.json)|*.json",
-            FileName = $"NEXUS-{report.Computer.Name}-{report.CollectedAt:yyyyMMdd-HHmm}.html",
+            FileName = $"AURIX-{report.Computer.Name}-{report.CollectedAt:yyyyMMdd-HHmm}.html",
             AddExtension = true
         };
         if (dialog.ShowDialog(this) != true) return;
@@ -1304,11 +1304,11 @@ public partial class MainWindow : Window
                 reportStore.ExportJson(report, path);
             else
                 reportStore.ExportHtml(report, path);
-            MessageBox.Show(this, $"Relatório salvo em:\n{path}\n\nRevise os dados antes de compartilhar.", "NEXUS — Exportação concluída", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(this, $"Relatório salvo em:\n{path}\n\nRevise os dados antes de compartilhar.", "AURIX — Exportação concluída", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Não foi possível exportar o relatório: {ex.Message}", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, $"Não foi possível exportar o relatório: {ex.Message}", "AURIX", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
@@ -1420,8 +1420,8 @@ public partial class MainWindow : Window
     private string BuildNexusChatSystemContext()
     {
         var guidance = """
-            Você é a NEXUS IT EXPERT, assistente técnico local de suporte Windows.
-            Você está integrado ao aplicativo NEXUS. Não diga que não consegue acessar o computador
+            Você é a AURIX IT EXPERT, assistente técnico local de suporte Windows.
+            Você está integrado ao aplicativo AURIX. Não diga que não consegue acessar o computador
             ou que o usuário precisa fazer manualmente verificações que já constam nos dados abaixo.
             Use somente as evidências fornecidas. Diferencie fatos coletados, hipóteses e itens não verificados.
             Não invente medições, resultados, causas ou correções. Se a coleta estiver ausente ou incompleta,

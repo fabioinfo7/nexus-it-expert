@@ -1,4 +1,4 @@
-# NEXUS IT EXPERT — Roadmap
+# AURIX AI — Roadmap
 
 ## Entregas validadas
 - [x] 0.1–0.4 — Inventário local, scanners e núcleo de diagnóstico baseado em evidências.
@@ -34,3 +34,10 @@
 - Toda operação de escrita exige autorização específica, pré-checagens e auditoria.
 - Nunca registrar credenciais, tokens ou conteúdo sensível desnecessário.
 - Resultado só é considerado concluído após validação observável.
+
+
+## Identidade e experiência AURIX AI — 1.32
+- [x] Renomeação da aplicação desktop e do agente para AURIX/AURIXAgent, preservando namespaces internos e dados portáteis existentes.
+- [x] Marca vetorial AURIX integrada à interface WPF, com traço geométrico A e acento ciano/violeta.
+- [x] Tema escuro premium com paleta neon ciano/violeta, gradientes, brilho sutil em hover e hierarquia visual atualizada.
+- [ ] Validar compilação, testes e pacote portátil no CI.

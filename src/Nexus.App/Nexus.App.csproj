@@ -6,9 +6,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>NEXUS</AssemblyName>
-    <RootNamespace>Nexus.App</RootNamespace>
-    <Version>1.31.0</Version>
+    <AssemblyName>AURIX</AssemblyName>
+    <RootNamespace>Nexus.App</RootNamespace>\n    <Product>AURIX AI</Product>\n    <AssemblyTitle>AURIX AI — IT Support Platform</AssemblyTitle>\n    <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
+    <Version>1.32.0</Version>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
 </Project>

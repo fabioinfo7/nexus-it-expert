@@ -1,13 +1,13 @@
-# NEXUS Desktop UI — versão 1.5
+# AURIX Desktop UI — versão 1.5
 
 ## Identidade visual
-- Interface WPF nativa, tema azul-marinho escuro, painéis discretos e acento ciano.
-- Navegação lateral: Visão geral, NEXUS AI, Diagnóstico, Reparos e ações, Histórico e Relatórios.
+- Interface WPF nativa, tema grafite/azul profundo, superfícies com contraste, gradientes e acentos neon ciano/violeta. A marca vetorial AURIX é desenhada diretamente em WPF, sem bitmap externo.
+- Navegação lateral: Visão geral, AURIX AI, Diagnóstico, Reparos e ações, Histórico e Relatórios.
 - Tipografia Segoe UI, hierarquia visual clara e densidade adequada para suporte técnico.
 
 ## Fluxos conectados
 - Visão geral: inventário local read-only e indicadores.
-- NEXUS AI: chat com Ollama local, quando disponível.
+- AURIX AI: chat com Ollama local, quando disponível.
 - Diagnóstico: achados reais com código, severidade, confiança, evidências e recomendação.
 - Histórico: snapshots locais das últimas 30 coletas.
 - Relatórios: exportação HTML legível e JSON estruturado, com escolha explícita do destino.
