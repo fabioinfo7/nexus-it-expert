@@ -55,7 +55,7 @@ public sealed class RemoteSystemDetailsClientTests
     public void BuildReadOnlyScript_UsesAlternateCredentialsOnlyThroughStandardInput()
     {
         var script = RemoteSystemDetailsClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
-        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("-Credential $credential", script); Assert.Contains("ConvertTo-SecureString", script);
+        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("Credential = $credential", script); Assert.Contains("ConvertTo-SecureString", script);
     }
 
     [Fact]
