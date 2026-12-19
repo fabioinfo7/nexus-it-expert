@@ -2,8 +2,8 @@
 <Application.Resources>
   <DrawingImage x:Key="AurixBrandIcon"><DrawingImage.Drawing><DrawingGroup>
     <GeometryDrawing Brush="#17284C" Pen="#8196C8,1.5" Geometry="M 32,2 L 58,15 L 58,37 C 58,50 47,59 32,65 C 17,59 6,50 6,37 L 6,15 Z"/>
-    <GeometryDrawing Brush="#8AF5FF" Geometry="M 16,45 L 32,14 L 48,45 M 22,33 L 42,33"/>
-    <GeometryDrawing Brush="#B49AFF" Geometry="M 37,22 L 46,22 L 31,49"/>
+    <GeometryDrawing Pen="#8AF5FF,4" Geometry="M 16,45 L 32,14 L 48,45 M 22,33 L 42,33"/>
+    <GeometryDrawing Pen="#B49AFF,3" Geometry="M 37,22 L 46,22 L 31,49"/>
   </DrawingGroup></DrawingImage.Drawing></DrawingImage>
   <SolidColorBrush x:Key="AurixSurface" Color="#111A32"/><SolidColorBrush x:Key="AurixSurfaceRaised" Color="#17213D"/><SolidColorBrush x:Key="AurixBorder" Color="#34436D"/><SolidColorBrush x:Key="AurixMuted" Color="#AEBBD5"/><SolidColorBrush x:Key="AurixCyan" Color="#58E9FF"/><SolidColorBrush x:Key="AurixViolet" Color="#9180FF"/>
   <Style TargetType="{x:Type Button}">
