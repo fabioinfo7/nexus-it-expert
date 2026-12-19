@@ -49,8 +49,7 @@ internal static class RemotePowerShellTransport
                 if ($credential) {
                     try {
                         # Chamada explícita, idêntica ao script PowerShell validado pelo usuário.
-                        $data = Invoke-Command -ComputerName $target -Credential $credential -Authentication Negotiate -ErrorAction Stop -ArgumentList @($target) -ScriptBlock {
-                            param($target)
+                        $data = Invoke-Command -ComputerName $target -Credential $credential -Authentication Negotiate -ErrorAction Stop -ScriptBlock {
             __AURIX_WINRM_QUERY__
                         }
                         $transport = 'WinRM-HTTP-Negotiate'
