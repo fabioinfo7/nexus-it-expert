@@ -633,6 +633,15 @@ public partial class MainWindow : Window
         Directory.CreateDirectory(layout.ModelsDirectory);
         var installation = await portableAiRuntime.InspectInstallationAsync();
         var modelPath = layout.ModelsDirectory;
+        var scanFolderButton = new Button
+        {
+            Content = "Escanear pasta e importar modelos GGUF",
+            Style = (Style)FindResource("Primary"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 8, 0, 12),
+            ToolTip = "Procura arquivos GGUF na pasta Models do SSD e registra os modelos no runtime Ollama portátil."
+        };
+        PlaceholderContent.Children.Add(scanFolderButton);
         var driveRoot = Path.GetPathRoot(layout.RootDirectory);
         var freeSpace = "não identificado";
         try
@@ -687,11 +696,9 @@ public partial class MainWindow : Window
         var feedback = new TextBlock { Text = "Consultando modelos baixados e modelos carregados na memória…", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
         var installedRows = new StackPanel { Margin = new Thickness(0, 4, 0, 14) };
         var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 12) };
-        var scanFolderButton = new Button { Content = "Verificar pasta e reconhecer modelos", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), ToolTip = "Procura modelos GGUF colocados manualmente na pasta portátil e importa os que ainda não estão registrados no Ollama." };
         PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS BAIXADOS NESTE SSD", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
         var modelActions = new WrapPanel();
         modelActions.Children.Add(refreshButton);
-        modelActions.Children.Add(scanFolderButton);
         PlaceholderContent.Children.Add(modelActions);
         PlaceholderContent.Children.Add(installedRows);
         PlaceholderContent.Children.Add(new TextBlock { Text = "BAIXAR OUTROS MODELOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
