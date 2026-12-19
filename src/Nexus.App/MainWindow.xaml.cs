@@ -570,6 +570,38 @@ public partial class MainWindow : Window
             var status = new TextBlock { Text = "O download pode ultrapassar 1 GB. O pacote será validado por SHA-256 antes da extração.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) };
             PlaceholderContent.Children.Add(prepare);
             PlaceholderContent.Children.Add(status);
+
+            // A varredura permanece visível mesmo quando o runtime ainda não iniciou.
+            var scanUnavailable = new Button
+            {
+                Content = "Verificar pasta de modelos",
+                Style = (Style)FindResource("Nav"),
+                Margin = new Thickness(0, 4, 0, 10),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                ToolTip = "Localiza arquivos GGUF copiados manualmente para a pasta Models do SSD."
+            };
+            PlaceholderContent.Children.Add(scanUnavailable);
+            scanUnavailable.Click += async (_, _) =>
+            {
+                scanUnavailable.IsEnabled = false;
+                try
+                {
+                    var scanLayout = (portableAiRuntime ?? new PortableOllamaRuntimeManager(AppContext.BaseDirectory)).Layout;
+                    Directory.CreateDirectory(scanLayout.ModelsDirectory);
+                    status.Text = $"Procurando arquivos GGUF em {scanLayout.ModelsDirectory}…";
+                    var files = await Task.Run(() => Directory.EnumerateFiles(
+                        scanLayout.ModelsDirectory, "*.gguf", SearchOption.AllDirectories)
+                        .Where(file => new FileInfo(file).Length > 0)
+                        .OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToArray());
+                    status.Text = files.Length == 0
+                        ? $"Nenhum arquivo GGUF encontrado em {scanLayout.ModelsDirectory}. Copie os arquivos .gguf para essa pasta e tente novamente. Para registrar/carregar os modelos, primeiro prepare o runtime portátil."
+                        : $"Foram encontrados {files.Length} arquivo(s) GGUF. O runtime ainda não está pronto para registrá-los. Prepare o runtime e execute a varredura novamente.\\n\\n" +
+                          string.Join("\\n", files.Select(file => "• " + Path.GetRelativePath(scanLayout.ModelsDirectory, file)));
+                }
+                catch (Exception ex) { status.Text = $"Falha ao verificar a pasta de modelos: {ex.Message}"; }
+                finally { scanUnavailable.IsEnabled = true; }
+            };
+
             prepare.Click += async (_, _) =>
             {
                 if (MessageBox.Show(this, "Baixar o runtime oficial Ollama para o SSD externo? O pacote pode ocupar mais de 1 GB. Nada será instalado no Windows.", "AURIX — Preparar runtime portátil", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
@@ -917,8 +949,21 @@ public partial class MainWindow : Window
                             using var response = await client.PostAsync("api/create", content);
                             var responseText = await response.Content.ReadAsStringAsync();
                             if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Ollama retornou HTTP {(int)response.StatusCode}: {responseText}");
-                            using var result = JsonDocument.Parse(responseText);
-                            if (result.RootElement.TryGetProperty("error", out var error)) throw new InvalidOperationException(error.GetString() ?? "Ollama recusou o arquivo.");
+
+                            // /api/create pode devolver uma sequência NDJSON; valide cada evento
+                            // e só considere importado quando o Ollama confirmar status=success.
+                            var createConfirmed = false;
+                            foreach (var line in responseText.Split(new[] { '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                            {
+                                using var result = JsonDocument.Parse(line);
+                                if (result.RootElement.TryGetProperty("error", out var error))
+                                    throw new InvalidOperationException(error.GetString() ?? "Ollama recusou o arquivo.");
+                                if (result.RootElement.TryGetProperty("status", out var createStatus) &&
+                                    string.Equals(createStatus.GetString(), "success", StringComparison.OrdinalIgnoreCase))
+                                    createConfirmed = true;
+                            }
+                            if (!createConfirmed)
+                                throw new InvalidDataException("Ollama encerrou a importação sem confirmar status=success.");
                             knownNames.Add(modelName);
                             imported++;
                         }
