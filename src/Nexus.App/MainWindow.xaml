@@ -1,4 +1,4 @@
-<Window x:Class="Nexus.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AURIX — IT Expert" Height="960" Width="1600" MinHeight="680" MinWidth="1040" WindowStartupLocation="CenterScreen" WindowState="Maximized" ResizeMode="CanResize" Background="#080B18">
+<Window x:Class="Nexus.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Icon="{StaticResource AurixBrandIcon}" Title="AURIX — IT Expert" Height="960" Width="1600" MinHeight="680" MinWidth="1040" WindowStartupLocation="CenterScreen" WindowState="Maximized" ResizeMode="CanResize" Background="#080B18">
 <Window.Resources>
  <SolidColorBrush x:Key="Panel" Color="#11172A"/><SolidColorBrush x:Key="Line" Color="#303754"/><SolidColorBrush x:Key="Muted" Color="#A5B2CC"/><SolidColorBrush x:Key="Accent" Color="#35E6FF"/>
  <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#F2F5FF"/><Setter Property="FontFamily" Value="Segoe UI"/></Style>
