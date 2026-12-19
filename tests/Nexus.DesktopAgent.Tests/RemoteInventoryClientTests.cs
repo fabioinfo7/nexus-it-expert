@@ -9,7 +9,9 @@ public sealed class RemoteInventoryClientTests
     public void BuildReadOnlyScript_UsesHttpsAndNegotiate()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
-        Assert.Contains("New-PSSession -ComputerName $target -Authentication Negotiate", script);
+        Assert.Contains("Invoke-Command @invoke", script);
+        Assert.Contains("ComputerName = $target", script);
+        Assert.Contains("Authentication = 'Negotiate'", script);
         Assert.Contains("WinRM-HTTP", script);
         Assert.Contains("New-CimSessionOption -Protocol Dcom", script);
         Assert.Contains("Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem", script);
@@ -44,7 +46,8 @@ public sealed class RemoteInventoryClientTests
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript(target);
         Assert.Contains($"$target = '{target}'", script);
-        Assert.Contains("-UseSSL -Authentication Negotiate", script);
+        Assert.Contains("UseSSL = $true", script);
+        Assert.Contains("Authentication = 'Negotiate'", script);
     }
 
     [Fact]
@@ -59,8 +62,9 @@ public sealed class RemoteInventoryClientTests
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example");
         Assert.Contains("if ($false)", script);
-        Assert.Contains("$session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate", script);
-        Assert.Contains("New-PSSession -ComputerName $target -Authentication Negotiate", script);
+        Assert.Contains("Invoke-Command @invoke", script);
+        Assert.Contains("if ($credential) { $invoke.Credential = $credential }", script);
+        Assert.Contains("if ($false)", script);
     }
 
     [Fact]
