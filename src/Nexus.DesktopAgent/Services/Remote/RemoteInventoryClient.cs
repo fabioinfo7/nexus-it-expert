@@ -126,11 +126,12 @@ public static class RemoteInventoryClient
                 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
                 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
             )
-            $software = @(foreach ($path in $uninstallPaths) {
+            $softwareItems = foreach ($path in $uninstallPaths) {
                 Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
                     Where-Object { $_.DisplayName } |
                     Select-Object @{Name='Name';Expression={$_.DisplayName}}, DisplayVersion, Publisher
-            } | Sort-Object Name -Unique | Select-Object -First 300)
+            }
+            $software = @($softwareItems | Sort-Object Name -Unique | Select-Object -First 300)
             [pscustomobject]@{
                 ComputerName = $env:COMPUTERNAME
                 Domain = $computer.Domain
