@@ -63,6 +63,15 @@ jobs:
           Write-Host "Pacote: $zip"
           Write-Host "SHA-256: $hash"
 
+      - name: Upload AURIX executable update
+        uses: actions/upload-artifact@v4
+        with:
+          name: AURIX-EXE-Update-${{ github.sha }}
+          path: artifacts/AURIX-Portable/AURIX.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
       - name: Upload portable package
         uses: actions/upload-artifact@v4
         with:
