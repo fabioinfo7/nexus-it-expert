@@ -68,3 +68,16 @@ dotnet test .\Nexus.sln -c Release
 O aplicativo WPF será gerado em `src\Nexus.App\bin\Release\net10.0-windows\AURIX.exe`.
 
 Consulte docs/ARCHITECTURE.md, docs/SECURITY.md, docs/ROADMAP.md, docs/REPAIR_ENGINE.md e docs/UI_DESIGN.md.
+
+
+## Comandos por voz — 1.36
+
+O chat da AURIX inclui entrada de voz e leitura falada das respostas usando os recursos locais de fala do Windows:
+
+- Reconhecimento contínuo em português brasileiro enquanto o usuário mantém a sessão de voz ativada pelo botão do chat.
+- A fala reconhecida entra no mesmo campo e no mesmo histórico da conversa digitada; anexos e contexto da conversa continuam no mesmo fluxo.
+- Leitura das respostas da IA por voz, com opção para ativar/desativar a leitura.
+- Botão para interromper imediatamente a fala e comando reconhecido “AURIX, pare”.
+- O áudio é processado pelos componentes de fala instalados no Windows; não é enviado a um serviço externo pela camada de voz.
+
+**Requisito:** o Windows precisa ter instalado um reconhecedor de fala pt-BR e um dispositivo de entrada de áudio. A voz é iniciada manualmente pelo usuário; ativação permanente por palavra-chave, seleção avançada de microfone/voz e testes em diferentes versões do Windows permanecem como etapas futuras. A disponibilidade de uma voz pt-BR para síntese depende dos pacotes de voz instalados no Windows.
