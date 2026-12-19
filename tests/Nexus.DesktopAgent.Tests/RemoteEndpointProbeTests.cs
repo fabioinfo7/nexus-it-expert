@@ -28,8 +28,10 @@ public sealed class RemoteEndpointProbeTests
     }
 
     [Fact]
-    public void WinRmHttpsPort_IsFixedToSecureListenerPort()
+    public void RemoteManagementPorts_CoverWinRmAndWmi()
     {
         Assert.Equal(5986, RemoteEndpointProbe.WinRmHttpsPort);
+        Assert.Equal(5985, RemoteEndpointProbe.WinRmHttpPort);
+        Assert.Equal(135, RemoteEndpointProbe.RpcEndpointMapperPort);
     }
 }
