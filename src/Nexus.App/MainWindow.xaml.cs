@@ -33,7 +33,7 @@ public partial class MainWindow : Window
     private readonly List<AiChatMessage> conversation = [];
     private readonly ObservableCollection<ChatAttachment> pendingChatAttachments = [];
     private readonly LocalReportStore reportStore = new();
-    private readonly VoiceInteractionService voiceInteraction = new();
+    private VoiceInteractionService? voiceInteraction;
     private bool voiceSessionActive;
     private bool voiceRequestInProgress;
     private readonly SecurityAuditStore securityAudit = new();
@@ -69,29 +69,11 @@ public partial class MainWindow : Window
         ChatAttachmentsList.ItemsSource = pendingChatAttachments;
         AddHandler(Button.ClickEvent, new RoutedEventHandler(HandleGlobalButtonClick), true);
         FindingsList.ItemsSource = findings;
-        voiceInteraction.StatusChanged += status => Dispatcher.BeginInvoke(new Action(() =>
-        {
-            if (VoiceStatusText is not null) VoiceStatusText.Text = status;
-            if (VoiceToggleButton is not null)
-                VoiceToggleButton.Content = voiceSessionActive ? "🎙 Voz ativa" : "🎙 Iniciar voz";
-        }));
-        voiceInteraction.TranscriptRecognized += transcript => Dispatcher.BeginInvoke(new Action(async () =>
-        {
-            if (!voiceSessionActive || voiceRequestInProgress) return;
-            voiceRequestInProgress = true;
-            try
-            {
-                ChatInput.Text = transcript;
-                ChatInput.CaretIndex = ChatInput.Text.Length;
-                VoiceStatusText.Text = "Fala reconhecida • enviando para a AURIX…";
-                await SendMessageAsync();
-            }
-            finally { voiceRequestInProgress = false; }
-        }));
+
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) =>
         {
-            voiceInteraction.Dispose();
+            voiceInteraction?.Dispose();
             aiClient?.Dispose();
             modelManagerHttp?.Dispose();
             portableAiRuntime?.Dispose();
@@ -1942,13 +1924,42 @@ public partial class MainWindow : Window
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
+
+    private VoiceInteractionService GetVoiceInteractionService()
+    {
+        if (voiceInteraction is not null) return voiceInteraction;
+
+        var service = new VoiceInteractionService();
+        service.StatusChanged += status => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (VoiceStatusText is not null) VoiceStatusText.Text = status;
+            if (VoiceToggleButton is not null)
+                VoiceToggleButton.Content = voiceSessionActive ? "🎙 Voz ativa" : "🎙 Iniciar voz";
+        }));
+        service.TranscriptRecognized += transcript => Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            if (!voiceSessionActive || voiceRequestInProgress) return;
+            voiceRequestInProgress = true;
+            try
+            {
+                ChatInput.Text = transcript;
+                ChatInput.CaretIndex = ChatInput.Text.Length;
+                VoiceStatusText.Text = "Fala reconhecida • enviando para a AURIX…";
+                await SendMessageAsync();
+            }
+            finally { voiceRequestInProgress = false; }
+        }));
+        voiceInteraction = service;
+        return service;
+    }
+
     private async void VoiceToggle_Click(object sender, RoutedEventArgs e)
     {
         if (voiceSessionActive)
         {
             voiceSessionActive = false;
-            voiceInteraction.StopListening();
-            voiceInteraction.StopSpeaking();
+            voiceInteraction?.StopListening();
+            voiceInteraction?.StopSpeaking();
             VoiceToggleButton.Content = "🎙 Iniciar voz";
             VoiceStatusText.Text = "Voz desligada.";
             return;
@@ -1967,9 +1978,9 @@ public partial class MainWindow : Window
         try
         {
             if (!File.Exists(modelPath))
-                await voiceInteraction.PrepareModelAsync(modelPath);
+                await GetVoiceInteractionService().PrepareModelAsync(modelPath);
 
-            await voiceInteraction.StartListeningAsync(modelPath);
+            await GetVoiceInteractionService().StartListeningAsync(modelPath);
             VoiceToggleButton.Content = "🎙 Voz ativa";
             VoiceStatusText.Text = "Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar.";
         }
@@ -1988,7 +1999,7 @@ public partial class MainWindow : Window
 
     private void VoiceStop_Click(object sender, RoutedEventArgs e)
     {
-        voiceInteraction.StopSpeaking();
+        voiceInteraction?.StopSpeaking();
         VoiceStatusText.Text = voiceSessionActive
             ? "Áudio interrompido • o microfone continua ativo."
             : "Áudio interrompido.";
@@ -1997,7 +2008,7 @@ public partial class MainWindow : Window
     private void SpeakAssistantResponse(string response)
     {
         if (!voiceSessionActive || VoiceRepliesCheckBox.IsChecked != true) return;
-        try { voiceInteraction.Speak(response); }
+        try { voiceInteraction?.Speak(response); }
         catch (Exception ex) { VoiceStatusText.Text = $"Falha na saída de áudio: {ex.Message}"; }
     }
 
