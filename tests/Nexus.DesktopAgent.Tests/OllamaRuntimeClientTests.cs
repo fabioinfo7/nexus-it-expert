@@ -92,6 +92,13 @@ public sealed class OllamaRuntimeClientTests
     }
 
     [Fact]
+    public void Options_DefaultRequestTimeoutAllowsSlowLocalModels()
+    {
+        var options = new OllamaRuntimeOptions();
+        Assert.Equal(TimeSpan.FromMinutes(5), options.RequestTimeout);
+    }
+
+    [Fact]
     public void Options_RejectRemoteEndpoint()
     {
         var options = new OllamaRuntimeOptions { BaseAddress = new Uri("http://example.com:11434/") };
