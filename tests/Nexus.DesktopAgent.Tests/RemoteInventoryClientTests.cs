@@ -6,13 +6,14 @@ namespace Nexus.DesktopAgent.Tests;
 public sealed class RemoteInventoryClientTests
 {
     [Fact]
-    public void BuildReadOnlyScript_UsesHttpsAndNegotiate()
+    public void BuildReadOnlyScript_PrefersNegotiateThenFallsBackToHttps()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
         Assert.Contains("Invoke-Command @invoke", script);
         Assert.Contains("ComputerName = $target", script);
         Assert.Contains("Authentication = 'Negotiate'", script);
-        Assert.Contains("WinRM-HTTP", script);
+        Assert.Contains("WinRM-HTTP-Negotiate", script);
+        Assert.Contains("WinRM-HTTPS", script);
         Assert.Contains("New-CimSessionOption -Protocol Dcom", script);
         Assert.Contains("Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem", script);
         Assert.Contains("ConnectionMethod", script);
