@@ -64,7 +64,8 @@
 - [x] Ativação e encerramento da sessão de microfone por controle explícito no chat.
 - [x] Envio do texto reconhecido pelo mesmo pipeline de conversa digitada, preservando contexto e histórico.
 - [x] Síntese local das respostas da AURIX, com opção para desativar a leitura.
-- [x] Interrupção da fala por botão e pelo comando “AURIX, pare”.
+- [x] Interrupção da fala por botão e pelos comandos “AURIX, pare” / “NEXUS, pare”.
+- [x] Palavra-chave AURIX (NEXUS como alias) com janela de conversa de 30 segundos, somente após ativação manual do microfone.
 - [ ] Validar compilação, testes e pacote portátil no CI.
 - [ ] Validar reconhecimento pt-BR e síntese em computadores Windows com diferentes pacotes de idioma e dispositivos de áudio.
-- [ ] Implementar ativação mãos-livres por palavra-chave, após validação de consumo de recursos, privacidade e falsos acionamentos.
+- [ ] Avaliar ativação automática por palavra-chave ao abrir o aplicativo, após validação de consumo de recursos, privacidade e falsos acionamentos.
