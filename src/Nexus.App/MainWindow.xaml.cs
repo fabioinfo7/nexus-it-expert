@@ -26,6 +26,8 @@ namespace Nexus.App;
 
 public partial class MainWindow : Window
 {
+    private Window? startupSplash;
+    private TextBlock? startupSplashStatus;
     private readonly ObservableCollection<FindingItem> findings = [];
     private readonly List<AiChatMessage> conversation = [];
     private readonly ObservableCollection<ChatAttachment> pendingChatAttachments = [];
@@ -56,6 +58,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        startupSplash = BuildStartupSplash();
+        startupSplash.Show();
         ChatAttachmentsList.ItemsSource = pendingChatAttachments;
         AddHandler(Button.ClickEvent, new RoutedEventHandler(HandleGlobalButtonClick), true);
         FindingsList.ItemsSource = findings;
@@ -96,21 +100,150 @@ public partial class MainWindow : Window
             ActionFeedbackPanel.Visibility = Visibility.Collapsed;
     }
 
+    private Window BuildStartupSplash()
+    {
+        var status = new TextBlock
+        {
+            Text = "Preparando ambiente local…",
+            Foreground = new SolidColorBrush(Color.FromRgb(174, 190, 219)),
+            FontSize = 12,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Margin = new Thickness(0, 18, 0, 14)
+        };
+        startupSplashStatus = status;
+
+        var content = new StackPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(38, 30, 38, 28)
+        };
+        content.Children.Add(new Image
+        {
+            Source = Application.Current.TryFindResource("AurixBrandIcon") as ImageSource,
+            Width = 76,
+            Height = 76,
+            Stretch = System.Windows.Media.Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = "AURIX",
+            Foreground = Brushes.White,
+            FontFamily = new System.Windows.Media.FontFamily("Bahnschrift SemiBold"),
+            FontSize = 31,
+            FontWeight = FontWeights.Bold,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 12, 0, 0)
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = "INTELLIGENT IT SYSTEMS",
+            Foreground = new SolidColorBrush(Color.FromRgb(143, 168, 216)),
+            FontSize = 9,
+            FontWeight = FontWeights.SemiBold,
+            CharacterSpacing = 2.2,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 1, 0, 0)
+        });
+        content.Children.Add(status);
+        content.Children.Add(new ProgressBar
+        {
+            Width = 300,
+            Height = 5,
+            IsIndeterminate = true,
+            Foreground = new SolidColorBrush(Color.FromRgb(88, 233, 255)),
+            Background = new SolidColorBrush(Color.FromRgb(39, 52, 82)),
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Center
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = "AMBIENTE PORTÁTIL • PROCESSAMENTO LOCAL",
+            Foreground = new SolidColorBrush(Color.FromRgb(112, 130, 166)),
+            FontSize = 8,
+            CharacterSpacing = 1.1,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 18, 0, 0)
+        });
+
+        return new Window
+        {
+            Title = "AURIX AI",
+            Width = 440,
+            Height = 350,
+            WindowStyle = WindowStyle.None,
+            ResizeMode = ResizeMode.NoResize,
+            AllowsTransparency = true,
+            Background = Brushes.Transparent,
+            ShowInTaskbar = false,
+            Topmost = true,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Content = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(13, 20, 41)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(66, 91, 145)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(22),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Color.FromRgb(35, 205, 255),
+                    BlurRadius = 34,
+                    ShadowDepth = 0,
+                    Opacity = .22
+                },
+                Child = content
+            }
+        };
+    }
+
+    private void UpdateStartupSplash(string message)
+    {
+        if (startupSplashStatus is not null)
+            startupSplashStatus.Text = message;
+    }
+
     private async Task InitializeAsync()
     {
-        AgentStatusText.Text = "Inicializando agente local…";
-        await EnsureLocalAgentAsync();
-        await RefreshAgentPipeStatusAsync();
-        await RefreshInventoryAsync();
-        var hardwareProfile = new WindowsAiHardwareScanner().Collect();
-        inferenceProfile = OllamaInferenceProfile.Create(hardwareProfile);
-        portableAiRuntime = new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
-        var portableStart = await portableAiRuntime.EnsureStartedAsync();
-        portableRuntimeReady = portableStart.IsReady;
-        portableRuntimeMessage = portableStart.Message;
-        LoadSelectedModelPreference();
-        await RefreshAiStatusAsync();
-        await ResumePendingModelDownloadAsync();
+        try
+        {
+            UpdateStartupSplash("Iniciando agente local…");
+            AgentStatusText.Text = "Inicializando agente local…";
+            await EnsureLocalAgentAsync();
+
+            UpdateStartupSplash("Verificando comunicação com o agente…");
+            await RefreshAgentPipeStatusAsync();
+
+            UpdateStartupSplash("Coletando inventário do computador…");
+            await RefreshInventoryAsync();
+
+            UpdateStartupSplash("Analisando hardware e perfil de IA…");
+            var hardwareProfile = new WindowsAiHardwareScanner().Collect();
+            inferenceProfile = OllamaInferenceProfile.Create(hardwareProfile);
+
+            UpdateStartupSplash("Inicializando mecanismo de IA portátil…");
+            portableAiRuntime = new PortableOllamaRuntimeManager(AppContext.BaseDirectory);
+            var portableStart = await portableAiRuntime.EnsureStartedAsync();
+            portableRuntimeReady = portableStart.IsReady;
+            portableRuntimeMessage = portableStart.Message;
+
+            UpdateStartupSplash("Carregando preferências e modelos…");
+            LoadSelectedModelPreference();
+            await RefreshAiStatusAsync();
+            await ResumePendingModelDownloadAsync();
+        }
+        catch (Exception ex)
+        {
+            UpdateStartupSplash("A inicialização encontrou um problema. Consulte o status na tela principal.");
+            AgentStatusText.Text = $"Falha durante a inicialização: {ex.Message}";
+        }
+        finally
+        {
+            startupSplash?.Close();
+            startupSplash = null;
+            startupSplashStatus = null;
+        }
     }
 
     private async Task EnsureLocalAgentAsync()
