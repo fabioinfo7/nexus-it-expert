@@ -11,7 +11,7 @@ public sealed record RemoteSystemDetailsResult(
     JsonElement Services,
     JsonElement Processes);
 
-/// <summary>Read-only remote service and process query over WinRM HTTPS. IP targets require a matching HTTPS certificate and may require TrustedHosts for NTLM.</summary>
+/// <summary>Read-only remote service and process query with WinRM HTTPS, WinRM HTTP and WMI/DCOM fallback.</summary>
 public static class RemoteSystemDetailsClient
 {
     private const int MaxOutputCharacters = 4_000_000;
