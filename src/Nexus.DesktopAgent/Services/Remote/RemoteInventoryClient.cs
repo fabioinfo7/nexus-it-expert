@@ -10,8 +10,8 @@ public sealed record RemoteInventoryResult(
     JsonElement Inventory);
 
 /// <summary>
-/// Collects a constrained, read-only inventory through WinRM HTTPS using
-/// the current Windows identity. No credentials are accepted or persisted.
+/// Collects a constrained, read-only inventory through WinRM HTTPS/HTTP or WMI/DCOM.
+/// Optional credentials are short-lived and are never persisted.
 /// </summary>
 public static class RemoteInventoryClient
 {
