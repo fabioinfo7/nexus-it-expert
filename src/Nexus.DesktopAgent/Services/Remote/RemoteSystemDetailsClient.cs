@@ -7,6 +7,7 @@ namespace Nexus.DesktopAgent.Services.Remote;
 public sealed record RemoteSystemDetailsResult(
     string Target,
     DateTimeOffset CollectedAt,
+    string ConnectionMethod,
     JsonElement Services,
     JsonElement Processes);
 
@@ -60,7 +61,8 @@ public static class RemoteSystemDetailsClient
                 !root.TryGetProperty("Services", out var services) || services.ValueKind != JsonValueKind.Array ||
                 !root.TryGetProperty("Processes", out var processes) || processes.ValueKind != JsonValueKind.Array)
                 throw new InvalidOperationException("A resposta remota não contém listas válidas de serviços e processos.");
-            return new RemoteSystemDetailsResult(host, DateTimeOffset.Now, services.Clone(), processes.Clone());
+            var method = root.TryGetProperty("ConnectionMethod", out var methodValue) ? methodValue.GetString() ?? "Não identificado" : "Não identificado";
+            return new RemoteSystemDetailsResult(host, DateTimeOffset.Now, method, services.Clone(), processes.Clone());
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -72,42 +74,29 @@ public static class RemoteSystemDetailsClient
 
     public static string BuildReadOnlyScript(string target, bool useAlternateCredential = false)
     {
-        var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target).Replace("'", "''");
-        return """
-            $ErrorActionPreference = 'Stop'
-            $ProgressPreference = 'SilentlyContinue'
-            $target = '__NEXUS_TARGET__'
-            $session = $null
-            $credential = $null
-            $securePassword = $null
-            try {
-                if (__NEXUS_USE_CREDENTIAL__) {
-                    $encodedUser = [Console]::In.ReadLine(); $encodedPassword = [Console]::In.ReadLine()
-                    if ([string]::IsNullOrWhiteSpace($encodedUser) -or [string]::IsNullOrWhiteSpace($encodedPassword)) { throw 'Credenciais alternativas não foram recebidas.' }
-                    $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedUser))
-                    $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPassword))
-                    $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
-                    $credential = [PSCredential]::new($user, $securePassword)
-                    $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
-                }
-                if ($credential) { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop }
-                else { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop }
-                $data = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
-                    $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop |
-                        Select-Object Name, DisplayName, State, StartMode, StartName, ProcessId, ExitCode)
-                    $processes = @(Get-Process -ErrorAction Stop | Sort-Object WorkingSet64 -Descending |
-                        Select-Object -First 500 ProcessName, Id, CPU, WorkingSet64, Handles, @{Name='ThreadCount';Expression={$_.Threads.Count}})
-                    [pscustomobject]@{ Services = $services; Processes = $processes }
-                }
-                $data | ConvertTo-Json -Depth 5 -Compress
-            }
-            finally {
-                if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
-                if ($securePassword) { $securePassword.Dispose() }
-                $credential = $null; $securePassword = $null
-            }
-            """.Replace("__NEXUS_TARGET__", host, StringComparison.Ordinal)
-              .Replace("__NEXUS_USE_CREDENTIAL__", useAlternateCredential ? "$true" : "$false", StringComparison.Ordinal);
+        const string winRmQuery = """
+            $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop |
+                Select-Object Name, DisplayName, State, StartMode, StartName, ProcessId, ExitCode)
+            $processes = @(Get-Process -ErrorAction Stop | Sort-Object WorkingSet64 -Descending |
+                Select-Object -First 500 ProcessName, Id, CPU, WorkingSet64, Handles, @{Name='ThreadCount';Expression={$_.Threads.Count}})
+            [pscustomobject]@{ Services = $services; Processes = $processes }
+            """;
+
+        const string dcomQuery = """
+            $services = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_Service -ErrorAction Stop |
+                Select-Object Name, DisplayName, State, StartMode, StartName, ProcessId, ExitCode)
+            $processes = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_Process -ErrorAction Stop |
+                Sort-Object WorkingSetSize -Descending | Select-Object -First 500
+                    @{Name='ProcessName';Expression={$_.Name}},
+                    @{Name='Id';Expression={$_.ProcessId}},
+                    @{Name='CPU';Expression={$null}},
+                    @{Name='WorkingSet64';Expression={$_.WorkingSetSize}},
+                    @{Name='Handles';Expression={$_.HandleCount}},
+                    @{Name='ThreadCount';Expression={$_.ThreadCount}})
+            [pscustomobject]@{ Services = $services; Processes = $processes }
+            """;
+
+        return RemotePowerShellTransport.BuildReadOnlyScript(target, useAlternateCredential, winRmQuery, dcomQuery, 6);
     }
 
     private static async Task<string> ReadBoundedAsync(StreamReader reader, int limit, CancellationToken token)
