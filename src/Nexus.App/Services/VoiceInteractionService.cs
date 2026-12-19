@@ -17,10 +17,10 @@ public sealed class VoiceInteractionService : IDisposable
 {
     private const int SampleRate = 16000;
     private const int BytesPerSecond = SampleRate * 2;
-    private const int SilenceLimitMs = 1000;
+    private const int SilenceLimitMs = 650;
     private const int MaximumSegmentMs = 15000;
-    private const int MinimumSegmentMs = 350;
-    private const int VoiceActivityThreshold = 280;
+    private const int MinimumSegmentMs = 250;
+    private const int VoiceActivityThreshold = 110;
 
     private readonly SpeechSynthesizer synthesizer = new();
     private readonly SemaphoreSlim transcriptionLock = new(1, 1);
@@ -39,6 +39,15 @@ public sealed class VoiceInteractionService : IDisposable
 
     public event Action<string>? TranscriptRecognized;
     public event Action<string>? StatusChanged;
+    public event Action<int>? AudioLevelChanged;
+
+    public static IReadOnlyList<string> GetInputDevices()
+    {
+        var devices = new List<string>();
+        for (var i = 0; i < WaveIn.DeviceCount; i++)
+            devices.Add($"{i}: {WaveIn.GetCapabilities(i).ProductName}");
+        return devices;
+    }
 
     public bool IsListening => listening;
     public bool IsSpeaking => speaking;
@@ -93,6 +102,9 @@ public sealed class VoiceInteractionService : IDisposable
                 .Build();
         }, cancellationToken);
 
+        if (WaveIn.DeviceCount == 0)
+            throw new InvalidOperationException("O Windows não disponibilizou nenhum dispositivo de gravação. Verifique o microfone e as permissões de privacidade.");
+
         var capture = new WaveInEvent
         {
             DeviceNumber = 0,
@@ -130,6 +142,7 @@ public sealed class VoiceInteractionService : IDisposable
 
             var durationMs = Math.Max(1, e.BytesRecorded * 1000 / BytesPerSecond);
             var averageMagnitude = CalculateAverageMagnitude(e.Buffer, e.BytesRecorded);
+            AudioLevelChanged?.Invoke(Math.Clamp(averageMagnitude * 100 / 2400, 0, 100));
             var voiceDetected = averageMagnitude >= VoiceActivityThreshold;
 
             if (voiceDetected && !segmentActive)
@@ -238,10 +251,9 @@ public sealed class VoiceInteractionService : IDisposable
             return;
         }
 
-        var hasWakeWord = normalized.StartsWith("aurix", StringComparison.Ordinal) ||
-                          normalized.StartsWith("nexus", StringComparison.Ordinal);
+        var hasWakeWord = Regex.IsMatch(normalized, @"^(?:a\s*)?(?:aurix|aurex|auriks|nexus)\b", RegexOptions.IgnoreCase);
         var command = hasWakeWord
-            ? Regex.Replace(text, @"^\s*(?:a\s*)?(?:aurix|nexus)[\s,.:;!?-]*", "", RegexOptions.IgnoreCase).Trim()
+            ? Regex.Replace(text, @"^\s*(?:a\s*)?(?:aurix|aurex|auriks|nexus)[\s,.:;!?-]*", "", RegexOptions.IgnoreCase).Trim()
             : text;
 
         if (hasWakeWord && command.Length == 0)
@@ -251,7 +263,11 @@ public sealed class VoiceInteractionService : IDisposable
             return;
         }
 
-        if (!hasWakeWord && DateTimeOffset.UtcNow > wakeWindowUntil) return;
+        if (!hasWakeWord && DateTimeOffset.UtcNow > wakeWindowUntil)
+        {
+            StatusChanged?.Invoke($"Microfone captando • não reconheci a palavra de ativação (ouvi: {text}). Diga AURIX claramente.");
+            return;
+        }
         if (speaking) return;
 
         wakeWindowUntil = DateTimeOffset.UtcNow.AddSeconds(30);
@@ -313,6 +329,7 @@ public sealed class VoiceInteractionService : IDisposable
             silenceMilliseconds = 0;
             segmentMilliseconds = 0;
         }
+        AudioLevelChanged?.Invoke(0);
         StatusChanged?.Invoke("Microfone desligado.");
     }
 
