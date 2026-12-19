@@ -33,6 +33,9 @@ public partial class MainWindow : Window
     private readonly List<AiChatMessage> conversation = [];
     private readonly ObservableCollection<ChatAttachment> pendingChatAttachments = [];
     private readonly LocalReportStore reportStore = new();
+    private readonly VoiceInteractionService voiceInteraction = new();
+    private bool voiceSessionActive;
+    private bool voiceRequestInProgress;
     private readonly SecurityAuditStore securityAudit = new();
     private readonly SecurityActionPolicyStore securityPolicy = new();
     private readonly string sessionId = Guid.NewGuid().ToString("N");
@@ -66,9 +69,29 @@ public partial class MainWindow : Window
         ChatAttachmentsList.ItemsSource = pendingChatAttachments;
         AddHandler(Button.ClickEvent, new RoutedEventHandler(HandleGlobalButtonClick), true);
         FindingsList.ItemsSource = findings;
+        voiceInteraction.StatusChanged += status => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (VoiceStatusText is not null) VoiceStatusText.Text = status;
+            if (VoiceToggleButton is not null)
+                VoiceToggleButton.Content = voiceSessionActive ? "🎙 Voz ativa" : "🎙 Iniciar voz";
+        }));
+        voiceInteraction.TranscriptRecognized += transcript => Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            if (!voiceSessionActive || voiceRequestInProgress) return;
+            voiceRequestInProgress = true;
+            try
+            {
+                ChatInput.Text = transcript;
+                ChatInput.CaretIndex = ChatInput.Text.Length;
+                VoiceStatusText.Text = "Fala reconhecida • enviando para a AURIX…";
+                await SendMessageAsync();
+            }
+            finally { voiceRequestInProgress = false; }
+        }));
         Loaded += async (_, _) => await InitializeAsync();
         Closed += (_, _) =>
         {
+            voiceInteraction.Dispose();
             aiClient?.Dispose();
             modelManagerHttp?.Dispose();
             portableAiRuntime?.Dispose();
@@ -1919,6 +1942,48 @@ public partial class MainWindow : Window
 
     private async void Send_Click(object sender, RoutedEventArgs e) => await SendMessageAsync();
 
+    private void VoiceToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (voiceSessionActive)
+        {
+            voiceSessionActive = false;
+            voiceInteraction.StopListening();
+            VoiceToggleButton.Content = "🎙 Iniciar voz";
+            VoiceStatusText.Text = "Voz desligada.";
+            return;
+        }
+
+        try
+        {
+            voiceSessionActive = true;
+            voiceInteraction.StartListening();
+            VoiceToggleButton.Content = "🎙 Voz ativa";
+            VoiceStatusText.Text = "Microfone ativo • fale naturalmente em português.";
+        }
+        catch (Exception ex)
+        {
+            voiceSessionActive = false;
+            VoiceToggleButton.Content = "🎙 Iniciar voz";
+            VoiceStatusText.Text = "Não foi possível iniciar o microfone.";
+            AddChatMessage($"Não consegui ativar o reconhecimento de voz: {ex.Message}", false);
+        }
+    }
+
+    private void VoiceStop_Click(object sender, RoutedEventArgs e)
+    {
+        voiceInteraction.StopSpeaking();
+        VoiceStatusText.Text = voiceSessionActive
+            ? "Áudio interrompido • o microfone continua ativo."
+            : "Áudio interrompido.";
+    }
+
+    private void SpeakAssistantResponse(string response)
+    {
+        if (!voiceSessionActive || VoiceRepliesCheckBox.IsChecked != true) return;
+        try { voiceInteraction.Speak(response); }
+        catch (Exception ex) { VoiceStatusText.Text = $"Falha na saída de áudio: {ex.Message}"; }
+    }
+
     private async void OpenAiModels_Click(object sender, RoutedEventArgs e)
     {
         currentPage = "ai-models";
@@ -2169,6 +2234,7 @@ public partial class MainWindow : Window
             var response = await aiClient.ChatAsync(messages);
             conversation.Add(new AiChatMessage("assistant", response.Content));
             AddChatMessage(response.Content, false);
+            SpeakAssistantResponse(response.Content);
         }
         catch (Exception ex)
         {
