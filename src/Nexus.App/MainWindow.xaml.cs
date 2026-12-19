@@ -1713,7 +1713,12 @@ public partial class MainWindow : Window
         ChatScroll.ScrollToEnd();
     }
 
-    private sealed record ChatAttachment(string FullPath, string FileName, string ContentType, string? ExtractedText, string? ImageBase64, long SizeBytes)\n    {\n        public string DisplaySize => SizeBytes >= 1048576 ? $"{SizeBytes / 1048576d:F1} MB" : $"{Math.Max(1, SizeBytes / 1024)} KB";\n    }\n\n    private sealed record FindingItem(string Code, string Title, string Description)
+    private sealed record ChatAttachment(string FullPath, string FileName, string ContentType, string? ExtractedText, string? ImageBase64, long SizeBytes)
+    {
+        public string DisplaySize => SizeBytes >= 1048576 ? $"{SizeBytes / 1048576d:F1} MB" : $"{Math.Max(1, SizeBytes / 1024)} KB";
+    }
+
+    private sealed record FindingItem(string Code, string Title, string Description)
     {
         public override string ToString() => $"{Title} — {Description}";
     }
