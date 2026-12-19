@@ -74,14 +74,22 @@ public static class RemoteEndpointProbe
 
     public static string NormalizeAndValidateTarget(string? target)
     {
-        var host = target?.Trim();
+        var host = target?.Trim().TrimEnd('.');
         if (string.IsNullOrWhiteSpace(host) || host.Length > 253 ||
             host.Contains('/') || host.Contains('\\') || host.Contains('@') ||
-            host.Any(char.IsWhiteSpace))
+            host.Any(char.IsWhiteSpace) || host.Contains("://", StringComparison.Ordinal))
             throw new ArgumentException("Informe um nome DNS, nome NetBIOS ou endereço IP válido, sem URL, caminho ou credenciais.");
 
-        if (!IPAddress.TryParse(host, out _) &&
-            Uri.CheckHostName(host) != UriHostNameType.Dns)
+        // IPAddress handles IPv4 and IPv6. For computer names, do not use Uri.CheckHostName:
+        // its URI-oriented rules can reject valid single-label NetBIOS names used in AD/LANs.
+        if (IPAddress.TryParse(host, out _))
+            return host;
+
+        var labels = host.Split('.');
+        if (labels.Any(label =>
+                label.Length is < 1 or > 63 ||
+                label[0] == '-' || label[^1] == '-' ||
+                label.Any(ch => !(char.IsAsciiLetterOrDigit(ch) || ch == '-'))))
             throw new ArgumentException("O destino informado não é um nome DNS/NetBIOS ou endereço IP válido.");
 
         return host;
