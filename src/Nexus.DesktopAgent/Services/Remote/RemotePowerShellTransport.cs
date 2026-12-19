@@ -1,8 +1,8 @@
 namespace Nexus.DesktopAgent.Services.Remote;
 
 /// <summary>
-/// Builds a read-only remote query with transport fallback:
-/// WinRM HTTPS, WinRM HTTP using Negotiate, then WMI over DCOM.
+/// Builds a read-only remote query using the same WinRM/Negotiate flow validated by the manual PowerShell script,
+/// then falls back to HTTPS and WMI/DCOM.
 /// </summary>
 internal static class RemotePowerShellTransport
 {
@@ -42,11 +42,11 @@ internal static class RemotePowerShellTransport
                     $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
                 }
 
-                # Usa a mesma chamada direta validada no script manual.
+                # Primeiro tenta exatamente o fluxo validado no PowerShell manual:
+                # Invoke-Command -ComputerName -Credential -Authentication Negotiate.
                 try {
                     $invoke = @{
                         ComputerName = $target
-                        UseSSL = $true
                         Authentication = 'Negotiate'
                         ArgumentList = @($target)
                         ErrorAction = 'Stop'
@@ -57,9 +57,34 @@ internal static class RemotePowerShellTransport
                     }
                     if ($credential) { $invoke.Credential = $credential }
                     $data = Invoke-Command @invoke
-                    $transport = 'WinRM-HTTPS'
+                    $transport = 'WinRM-HTTP-Negotiate'
                 } catch {
-                    $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
+                    $connectionFailures.Add('WinRM HTTP/Negotiate: ' + $_.Exception.Message)
+                }
+
+                if ($null -eq $data) {
+                    try {
+                        $invoke = @{
+                            ComputerName = $target
+                            UseSSL = $true
+                            Authentication = 'Negotiate'
+                            ArgumentList = @($target)
+                            ErrorAction = 'Stop'
+                            ScriptBlock = {
+                                param($target)
+            __AURIX_WINRM_QUERY__
+                            }
+                        }
+                        if ($credential) { $invoke.Credential = $credential }
+                        $data = Invoke-Command @invoke
+                        $transport = 'WinRM-HTTPS'
+                    } catch {
+                        $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
+                    }
+                }
+
+                if ($null -eq $data) {
+                    $connectionFailures.Add('WinRM indisponível; tentando WMI/DCOM.')
                 }
 
                 if ($null -eq $data) {
