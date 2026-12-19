@@ -31,12 +31,17 @@ public static class RemoteInventoryClient
         if (!File.Exists(executable))
             throw new InvalidOperationException("Windows PowerShell 5.1 não foi encontrado neste computador.");
 
+        // A long -EncodedCommand can exceed Windows' 32,767-character process command-line limit.
+        // Execute a temporary script file and keep the process command line short and safely quoted.
         var script = BuildReadOnlyScript(host, credential is not null);
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        var scriptDirectory = Path.Combine(Path.GetTempPath(), "AURIX", "RemoteInventory");
+        Directory.CreateDirectory(scriptDirectory);
+        var scriptPath = Path.Combine(scriptDirectory, $"aurix-remote-{Guid.NewGuid():N}.ps1");
+        await File.WriteAllTextAsync(scriptPath, script, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), cancellationToken);
         var start = new ProcessStartInfo
         {
             FileName = executable,
-            Arguments = $"-NoLogo -NoProfile -NonInteractive -EncodedCommand {encoded}",
+            WorkingDirectory = Path.GetDirectoryName(executable)!,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -45,6 +50,11 @@ public static class RemoteInventoryClient
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
+        start.ArgumentList.Add("-NoLogo");
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-File");
+        start.ArgumentList.Add(scriptPath);
 
         using var process = new Process { StartInfo = start };
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -88,6 +98,11 @@ public static class RemoteInventoryClient
         {
             TryKill(process);
             throw;
+        }
+        finally
+        {
+            try { if (File.Exists(scriptPath)) File.Delete(scriptPath); }
+            catch { /* Best-effort cleanup of the short-lived query script. */ }
         }
     }
 
