@@ -52,6 +52,14 @@ public sealed class VoiceInteractionService : IDisposable
     public bool IsListening => listening;
     public bool IsSpeaking => speaking;
 
+    /// <summary>Arms a short command window when the user explicitly activates AURIX with the UI button.</summary>
+    public void ActivateForCommand(TimeSpan? duration = null)
+    {
+        if (!listening) throw new InvalidOperationException("Ative primeiro o microfone para usar o comando por voz.");
+        wakeWindowUntil = DateTimeOffset.UtcNow.Add(duration ?? TimeSpan.FromSeconds(30));
+        StatusChanged?.Invoke("AURIX ativada pelo botão • pode falar seu comando agora.");
+    }
+
     public async Task PrepareModelAsync(string modelPath, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
