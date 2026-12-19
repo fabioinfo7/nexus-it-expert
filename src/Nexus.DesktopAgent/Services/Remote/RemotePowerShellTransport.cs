@@ -48,18 +48,11 @@ internal static class RemotePowerShellTransport
                 # e pode consumir todo o timeout antes de apresentar o erro real.
                 if ($credential) {
                     try {
-                        $invoke = @{
-                            ComputerName = $target
-                            Authentication = 'Negotiate'
-                            ArgumentList = @($target)
-                            ErrorAction = 'Stop'
-                            ScriptBlock = {
-                                param($target)
+                        # Chamada explícita, idêntica ao script PowerShell validado pelo usuário.
+                        $data = Invoke-Command -ComputerName $target -Credential $credential -Authentication Negotiate -ErrorAction Stop -ArgumentList @($target) -ScriptBlock {
+                            param($target)
             __AURIX_WINRM_QUERY__
-                            }
-                            Credential = $credential
                         }
-                        $data = Invoke-Command @invoke
                         $transport = 'WinRM-HTTP-Negotiate'
                     } catch {
                         throw ('Falha na autenticação/execução WinRM HTTP com as credenciais informadas. ' + $_.Exception.Message)
