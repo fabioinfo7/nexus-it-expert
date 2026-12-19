@@ -1,6 +1,6 @@
 using System.IO;
-using System.Net;
 using System.Text;
+using Nexus.DesktopAgent.Services.Remote;
 using System.Text.Json;
 
 namespace Nexus.App.Services;
@@ -51,16 +51,11 @@ public sealed class RemoteComputerRegistry
 
     private static string NormalizeTarget(string target)
     {
-        if (string.IsNullOrWhiteSpace(target) || target.Length > 253)
-            throw new ArgumentException("Informe um nome de computador válido.", nameof(target));
-        var value = target.Trim();
-        if (IPAddress.TryParse(value, out _))
-            return value;
-        value = value.TrimEnd('.');
-        if (value.Contains('/') || value.Contains('\\') || value.Contains(' ') || value.Contains(':') ||
-            Uri.CheckHostName(value) != UriHostNameType.Dns)
-            throw new ArgumentException("Use um nome DNS/NetBIOS ou endereço IP válido, sem protocolo, caminho ou porta.", nameof(target));
-        return value;
+        try { return RemoteEndpointProbe.NormalizeAndValidateTarget(target); }
+        catch (ArgumentException ex)
+        {
+            throw new ArgumentException("Use um nome DNS/NetBIOS ou endereço IP válido, sem protocolo, caminho ou porta.", nameof(target), ex);
+        }
     }
 
     private void Save(List<RegisteredComputer> entries)
