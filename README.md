@@ -72,12 +72,13 @@ Consulte docs/ARCHITECTURE.md, docs/SECURITY.md, docs/ROADMAP.md, docs/REPAIR_EN
 
 ## Comandos por voz — 1.36
 
-O chat da AURIX inclui entrada de voz e leitura falada das respostas usando os recursos locais de fala do Windows:
+O chat da AURIX inclui reconhecimento local de fala em português brasileiro e leitura falada das respostas:
 
-- Reconhecimento contínuo em português brasileiro enquanto o usuário mantém a sessão de microfone ativada pelo botão do chat; a AURIX só encaminha fala após ouvir a palavra-chave “AURIX” (ou “NEXUS”, como alias), mantendo uma janela de conversa de 30 segundos.
-- A fala reconhecida entra no mesmo campo e no mesmo histórico da conversa digitada; anexos e contexto da conversa continuam no mesmo fluxo.
-- Leitura das respostas da IA por voz, com opção para ativar/desativar a leitura.
+- Reconhecimento de fala pelo Whisper local (CPU), sem enviar o áudio a serviços externos.
+- Na primeira ativação, a AURIX solicita autorização para baixar o modelo Whisper Base (aprox. 150 MB) e o armazena em `Data/AI/Speech` no SSD. O modelo é reutilizado nas próximas sessões.
+- Captura do microfone e segmentação automática da fala por pausas; a transcrição segue pelo mesmo pipeline e histórico da conversa digitada.
+- A palavra-chave “AURIX” (ou “NEXUS”, como alias) ativa uma janela de conversa de 30 segundos. Diga “AURIX” antes do pedido ou “AURIX, faça ...” na mesma fala.
+- A leitura das respostas usa uma voz pt-BR instalada no Windows; se não houver uma voz compatível, o texto continua disponível no chat e a interface informa a limitação.
 - Botão para interromper imediatamente a fala e comando reconhecido “AURIX, pare” ou “NEXUS, pare”.
-- O áudio é processado pelos componentes de fala instalados no Windows; não é enviado a um serviço externo pela camada de voz.
 
-**Requisito:** o Windows precisa ter instalado um reconhecedor de fala pt-BR e um dispositivo de entrada de áudio. A sessão de microfone é armada manualmente pelo usuário; ativação automática ao abrir o aplicativo, seleção avançada de microfone/voz e testes em diferentes versões do Windows permanecem como etapas futuras. A disponibilidade de uma voz pt-BR para síntese depende dos pacotes de voz instalados no Windows.
+**Requisitos:** microfone funcional, conexão com a internet apenas para baixar o modelo na primeira utilização, espaço livre de aproximadamente 150 MB no SSD e runtime Microsoft Visual C++ 2015–2022 (x64) no Windows. Depois do download, o reconhecimento é local. A sessão de microfone é armada manualmente pelo usuário; ativação automática ao abrir o aplicativo e testes em diferentes microfones permanecem como etapas futuras.
