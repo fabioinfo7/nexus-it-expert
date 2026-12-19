@@ -16,7 +16,7 @@ public sealed record RemoteInventoryResult(
 public static class RemoteInventoryClient
 {
     private const int MaxOutputCharacters = 2_000_000;
-    private const int DefaultTimeoutSeconds = 45;
+    private const int DefaultTimeoutSeconds = 180;
 
     public static async Task<RemoteInventoryResult> CollectAsync(
         string target,
