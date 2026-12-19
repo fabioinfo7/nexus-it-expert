@@ -63,11 +63,24 @@ jobs:
           Write-Host "Pacote: $zip"
           Write-Host "SHA-256: $hash"
 
-      - name: Upload AURIX executable update
+      - name: Validate application update files
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\AURIX-Portable"
+          foreach ($file in @("AURIX.exe", "AURIX.dll")) {
+            $path = Join-Path $package $file
+            if (-not (Test-Path -LiteralPath $path)) { throw "Arquivo obrigatório ausente: $file" }
+            $info = Get-Item -LiteralPath $path
+            Write-Host "$file | $($info.Length) bytes | SHA256 $((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)"
+          }
+
+      - name: Upload AURIX application update
         uses: actions/upload-artifact@v4
         with:
-          name: AURIX-EXE-Update-${{ github.sha }}
-          path: artifacts/AURIX-Portable/AURIX.exe
+          name: AURIX-App-Update-${{ github.sha }}
+          path: |
+            artifacts/AURIX-Portable/AURIX.exe
+            artifacts/AURIX-Portable/AURIX.dll
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
