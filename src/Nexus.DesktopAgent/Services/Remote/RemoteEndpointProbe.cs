@@ -11,12 +11,14 @@ public sealed record RemoteEndpointProbeResult(
     string Message);
 
 /// <summary>
-/// Performs a narrow, read-only reachability check for WinRM over HTTPS.
-/// It does not authenticate, enumerate remote hosts, or execute remote commands.
+/// Read-only reachability check for common Windows remote-management transports.
+/// An open port is only a network hint; it does not prove authentication or access.
 /// </summary>
 public static class RemoteEndpointProbe
 {
     public const int WinRmHttpsPort = 5986;
+    public const int WinRmHttpPort = 5985;
+    public const int RpcEndpointMapperPort = 135;
 
     public static async Task<RemoteEndpointProbeResult> CheckAsync(
         string target,
@@ -33,33 +35,41 @@ public static class RemoteEndpointProbe
         }
         catch (SocketException ex)
         {
-            return new RemoteEndpointProbeResult(host, [], false, WinRmHttpsPort,
+            return new RemoteEndpointProbeResult(host, [], false, 0,
                 $"Falha na resolução DNS: {ex.SocketErrorCode}.");
         }
 
         if (addresses.Length == 0)
-            return new RemoteEndpointProbeResult(host, [], false, WinRmHttpsPort, "Nenhum endereço IP foi encontrado.");
+            return new RemoteEndpointProbeResult(host, [], false, 0, "Nenhum endereço IP foi encontrado.");
 
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(2));
-        foreach (var address in addresses)
+        var ports = new[] { WinRmHttpsPort, WinRmHttpPort, RpcEndpointMapperPort };
+        var perAttempt = timeout ?? TimeSpan.FromSeconds(2);
+        foreach (var port in ports)
         {
-            using var client = new TcpClient(address.AddressFamily);
-            try
+            foreach (var address in addresses)
             {
-                await client.ConnectAsync(address, WinRmHttpsPort, deadline.Token);
-                return new RemoteEndpointProbeResult(host, addresses.Select(x => x.ToString()).ToArray(),
-                    true, WinRmHttpsPort, "A porta TCP está acessível. Autenticação e permissões ainda não foram verificadas.");
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                deadline.CancelAfter(perAttempt);
+                using var client = new TcpClient(address.AddressFamily);
+                try
+                {
+                    await client.ConnectAsync(address, port, deadline.Token);
+                    var message = port switch
+                    {
+                        WinRmHttpsPort => "WinRM HTTPS respondeu. A autenticação ainda precisa ser validada.",
+                        WinRmHttpPort => "WinRM HTTP respondeu. A autenticação ainda precisa ser validada.",
+                        _ => "O endpoint RPC respondeu. As portas RPC dinâmicas e as permissões WMI/DCOM ainda precisam ser validadas."
+                    };
+                    return new RemoteEndpointProbeResult(host,
+                        addresses.Select(x => x.ToString()).ToArray(), true, port, message);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
+                catch (SocketException) { }
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-            catch (SocketException) { }
         }
 
         return new RemoteEndpointProbeResult(host, addresses.Select(x => x.ToString()).ToArray(),
-            false, WinRmHttpsPort, "Não foi possível conectar à porta TCP 5986 dentro do prazo. Verifique rota, firewall e listener WinRM HTTPS.");
+            false, 0, "Nenhuma porta de gerenciamento respondeu (WinRM HTTPS 5986, WinRM HTTP 5985 ou RPC 135). Verifique rota, firewall, serviço de gerenciamento remoto e permissões.");
     }
 
     public static string NormalizeAndValidateTarget(string? target)
