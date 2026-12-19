@@ -57,3 +57,14 @@
 - [x] Colar imagens da área de transferência com Ctrl+V, salvando-as na estrutura portátil Data/Temp.
 - [x] Reutilizar o mesmo pipeline de validação, leitura e limites para seletor, arrastar/soltar e colagem.
 - [ ] Validar compilação, testes e pacote portátil no CI.
+
+
+## Interação por voz — 1.36
+- [x] Serviço local de reconhecimento de fala do Windows com preferência por pt-BR.
+- [x] Ativação e encerramento da sessão de microfone por controle explícito no chat.
+- [x] Envio do texto reconhecido pelo mesmo pipeline de conversa digitada, preservando contexto e histórico.
+- [x] Síntese local das respostas da AURIX, com opção para desativar a leitura.
+- [x] Interrupção da fala por botão e pelo comando “AURIX, pare”.
+- [ ] Validar compilação, testes e pacote portátil no CI.
+- [ ] Validar reconhecimento pt-BR e síntese em computadores Windows com diferentes pacotes de idioma e dispositivos de áudio.
+- [ ] Implementar ativação mãos-livres por palavra-chave, após validação de consumo de recursos, privacidade e falsos acionamentos.
