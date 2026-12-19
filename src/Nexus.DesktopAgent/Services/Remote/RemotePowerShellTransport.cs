@@ -26,6 +26,7 @@ internal static class RemotePowerShellTransport
             $credential = $null
             $securePassword = $null
             $transport = $null
+            $data = $null
             $connectionFailures = New-Object System.Collections.Generic.List[string]
             try {
                 if (__AURIX_USE_CREDENTIAL__) {
@@ -41,36 +42,47 @@ internal static class RemotePowerShellTransport
                     $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
                 }
 
+                # Usa a mesma chamada direta validada no script manual.
                 try {
-                    if ($credential) {
-                        $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop
-                    } else {
-                        $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
+                    $invoke = @{
+                        ComputerName = $target
+                        UseSSL = $true
+                        Authentication = 'Negotiate'
+                        ArgumentList = @($target)
+                        ErrorAction = 'Stop'
+                        ScriptBlock = {
+                            param($target)
+            __AURIX_WINRM_QUERY__
+                        }
                     }
+                    if ($credential) { $invoke.Credential = $credential }
+                    $data = Invoke-Command @invoke
                     $transport = 'WinRM-HTTPS'
                 } catch {
                     $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
                 }
 
-                if (-not $session) {
+                if ($null -eq $data) {
                     try {
-                        if ($credential) {
-                            $session = New-PSSession -ComputerName $target -Authentication Negotiate -Credential $credential -ErrorAction Stop
-                        } else {
-                            $session = New-PSSession -ComputerName $target -Authentication Negotiate -ErrorAction Stop
+                        $invoke = @{
+                            ComputerName = $target
+                            Authentication = 'Negotiate'
+                            ArgumentList = @($target)
+                            ErrorAction = 'Stop'
+                            ScriptBlock = {
+                                param($target)
+            __AURIX_WINRM_QUERY__
+                            }
                         }
+                        if ($credential) { $invoke.Credential = $credential }
+                        $data = Invoke-Command @invoke
                         $transport = 'WinRM-HTTP'
                     } catch {
                         $connectionFailures.Add('WinRM HTTP: ' + $_.Exception.Message)
                     }
                 }
 
-                if ($session) {
-                    $data = Invoke-Command -Session $session -ArgumentList $target -ErrorAction Stop -ScriptBlock {
-                        param($target)
-            __AURIX_WINRM_QUERY__
-                    }
-                } else {
+                if ($null -eq $data) {
                     try {
                         $dcomOptions = New-CimSessionOption -Protocol Dcom
                         if ($credential) {
