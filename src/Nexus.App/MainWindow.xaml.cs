@@ -360,6 +360,13 @@ public partial class MainWindow : Window
         try
         {
             if (inventoryCollectionRunning) return;
+            if (!securityPolicy.IsAuthorized("local_inventory_read"))
+            {
+                lastInventoryCollectionSucceeded = false;
+                SystemHealth.Text = "CONSULTA NÃO AUTORIZADA";
+                AgentStatusText.Text = "A consulta local está bloqueada pela Central de Segurança.";
+                return;
+            }
             inventoryCollectionRunning = true;
             SystemHealth.Text = "COLETANDO…";
             SystemHealth.Foreground = new SolidColorBrush(Color.FromRgb(112, 205, 235));
@@ -1317,7 +1324,7 @@ public partial class MainWindow : Window
         AddRepairActionCard("REDE", "Limpar cache DNS", "Remove entradas DNS temporárias para forçar novas consultas de nomes. Não altera o endereço IP nem a configuração do adaptador.", "Pré-checagem disponível • execução bloqueada");
         AddRepairActionCard("INTEGRIDADE DO WINDOWS", "Verificar arquivos do sistema (SFC / DISM)", "Pode consumir CPU e disco e, quando executado, pode reparar arquivos protegidos do Windows. Antes disso é necessário conferir espaço livre e atividade de manutenção.", "Pré-checagem disponível • execução bloqueada");
         AddRepairActionCard("COMPUTADORES REMOTOS", "Administrar serviços, processos e programas", "Ações remotas devem identificar o computador-alvo, mostrar o impacto e solicitar autorização para aquela máquina antes de qualquer alteração.", "Consultas remotas disponíveis • alterações ainda não habilitadas");
-        var openSecurity = new Button { Content = "Abrir Central de Segurança e Autorização", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 12) };
+        var openSecurity = new Button { Content = "Abrir Central de Segurança e Autorização", Tag = "security", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 12) };
         openSecurity.Click += (_, _) => Nav_Click(openSecurity, new RoutedEventArgs(Button.ClickEvent));
         PlaceholderContent.Children.Add(openSecurity);
     }
