@@ -94,7 +94,11 @@ public sealed class SupportEvidenceCollector(SystemInventoryService inventorySer
         Item("operating-system", "Versão e arquitetura do Windows",
             [$"{r.OperatingSystem.Caption}; versão {r.OperatingSystem.Version}; {r.OperatingSystem.Architecture}"]),
         Item("application-failure-events", "Metadados de falhas recentes de aplicativos (sem mensagem)",
-            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "application error", "windows error reporting", "application hang"))))
+            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "application error", "windows error reporting", "application hang")))),
+        Item("failure-patterns", "Padrões de falha identificados por provedor e ID de evento (indícios, não diagnóstico)",
+            ApplicationFailureAnalyzer.Analyze(r.RecentEvents)
+                .Select(x => $"{x.Category}: {x.Count} evento(s); IDs {string.Join(",", x.EventIds)}; primeiro {x.FirstSeen:O}; último {x.LastSeen:O}; origens {string.Join(", ", x.Sources)}")
+                .ToArray())
     ];
 
     private static IReadOnlyList<SupportEvidenceItem> CollectNetwork(InventoryReport r) =>
