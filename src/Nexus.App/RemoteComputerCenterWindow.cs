@@ -35,7 +35,7 @@ public sealed class RemoteComputerCenterWindow : Window
     public RemoteComputerCenterWindow()
     {
         Title = "AURIX AI • Central de computadores"; Width = 1240; Height = 820; MinWidth = 980; MinHeight = 640;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = B("#080D1B");
+        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = B("#080D1B"); Icon = Application.Current.TryFindResource("AurixBrandIcon") as ImageSource;
         Build(); Reload();
     }
 
