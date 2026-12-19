@@ -31,7 +31,7 @@ public sealed class RemoteInventoryClientTests
         Assert.True(fallbackBranch > credentialBranch);
         Assert.True(httpsFallback > fallbackBranch);
         Assert.Contains("Authentication = 'Negotiate'", script);
-        Assert.Contains("Credential = $credential", script);
+        Assert.Contains("-Credential $credential -Authentication Negotiate -ErrorAction Stop", script);
         Assert.Contains("Falha na autenticação/execução WinRM HTTP com as credenciais informadas.", script);
     }
 
@@ -80,7 +80,7 @@ public sealed class RemoteInventoryClientTests
     public void BuildReadOnlyScript_UsesAlternateCredentialsOnlyThroughStandardInput()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
-        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("Credential = $credential", script); Assert.Contains("ConvertTo-SecureString", script);
+        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("-Credential $credential -Authentication Negotiate", script); Assert.Contains("ConvertTo-SecureString", script);
     }
 
     [Fact]
