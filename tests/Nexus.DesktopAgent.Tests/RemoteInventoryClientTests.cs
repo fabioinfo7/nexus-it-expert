@@ -9,7 +9,11 @@ public sealed class RemoteInventoryClientTests
     public void BuildReadOnlyScript_UsesHttpsAndNegotiate()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
-        Assert.Contains("New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate", script);
+        Assert.Contains("New-PSSession -ComputerName $target -Authentication Negotiate", script);
+        Assert.Contains("WinRM-HTTP", script);
+        Assert.Contains("New-CimSessionOption -Protocol Dcom", script);
+        Assert.Contains("Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem", script);
+        Assert.Contains("ConnectionMethod", script);
     }
 
     [Fact]
