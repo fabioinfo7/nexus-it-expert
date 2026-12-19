@@ -143,7 +143,6 @@ public partial class MainWindow : Window
             Foreground = new SolidColorBrush(Color.FromRgb(143, 168, 216)),
             FontSize = 9,
             FontWeight = FontWeights.SemiBold,
-            CharacterSpacing = 2.2,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 1, 0, 0)
         });
@@ -163,7 +162,6 @@ public partial class MainWindow : Window
             Text = "AMBIENTE PORTÁTIL • PROCESSAMENTO LOCAL",
             Foreground = new SolidColorBrush(Color.FromRgb(112, 130, 166)),
             FontSize = 8,
-            CharacterSpacing = 1.1,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 18, 0, 0)
         });
