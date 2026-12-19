@@ -746,7 +746,8 @@ public partial class MainWindow : Window
             {
                 using var client = new OllamaRuntimeClient();
                 var models = await client.GetModelsAsync();
-                var loaded = await GetLoadedModelNamesAsync(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromSeconds(30) });
+                using var managementClient = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromSeconds(30) };
+                var loaded = await GetLoadedModelNamesAsync(managementClient);
                 installedRows.Children.Clear();
 
                 if (models.Count == 0)
@@ -756,6 +757,16 @@ public partial class MainWindow : Window
                 }
                 else
                 {
+                    if (string.IsNullOrWhiteSpace(selectedModel) || !models.Any(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var preferred = models.FirstOrDefault(x => string.Equals(x.Name, bestRecommendation.Model, StringComparison.OrdinalIgnoreCase)) ?? models[0];
+                        selectedModel = preferred.Name;
+                        PersistSelectedModelPreference(selectedModel);
+                        aiClient?.Dispose();
+                        aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile);
+                        AiStatusText.Text = $"IA portátil: {selectedModel}";
+                    }
+
                     foreach (var model in models)
                     {
                         var isLoaded = loaded.Contains(model.Name);
@@ -796,11 +807,6 @@ public partial class MainWindow : Window
                         installedRows.Children.Add(row);
                     }
 
-                    if (string.IsNullOrWhiteSpace(selectedModel) || !models.Any(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var preferred = models.FirstOrDefault(x => string.Equals(x.Name, bestRecommendation.Model, StringComparison.OrdinalIgnoreCase)) ?? models[0];
-                        SelectChatModel(preferred.Name);
-                    }
                     feedback.Text = $"{models.Count} modelo(s) baixado(s). Escolha qual usar no chat e quais manter carregados.";
                 }
             }
