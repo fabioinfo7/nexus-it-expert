@@ -77,7 +77,7 @@ public sealed class VoiceInteractionService : IDisposable
         var hasWakeWord = normalized.StartsWith("aurix", StringComparison.Ordinal) ||
                           normalized.StartsWith("nexus", StringComparison.Ordinal);
         var command = hasWakeWord
-            ? Regex.Replace(text, @"^\\s*(?:a\\s*)?(?:aurix|nexus)[\\s,.:;!?-]*", "", RegexOptions.IgnoreCase).Trim()
+            ? Regex.Replace(text, @"^\s*(?:a\s*)?(?:aurix|nexus)[\s,.:;!?-]*", "", RegexOptions.IgnoreCase).Trim()
             : text;
 
         if (hasWakeWord && command.Length == 0)
