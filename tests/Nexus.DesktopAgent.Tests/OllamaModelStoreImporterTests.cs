@@ -29,7 +29,7 @@ public sealed class OllamaModelStoreImporterTests
             await File.WriteAllTextAsync(metadata, "{}");
 
             var result = await OllamaModelStoreImporter.ImportKnownStoresAsync(
-                destination, Path.Combine(root, "portable"));
+                destination, root);
 
             Assert.Contains(source, result.Sources);
             Assert.Equal(3, result.FilesCopied);
@@ -62,7 +62,7 @@ public sealed class OllamaModelStoreImporterTests
             await File.WriteAllTextAsync(targetBlob, "different existing content");
 
             var result = await OllamaModelStoreImporter.ImportKnownStoresAsync(
-                destination, Path.Combine(root, "portable"));
+                destination, root);
 
             Assert.Equal(1, result.FilesSkipped);
             Assert.Equal("different existing content", await File.ReadAllTextAsync(targetBlob));
@@ -86,7 +86,7 @@ public sealed class OllamaModelStoreImporterTests
             await File.WriteAllTextAsync(Path.Combine(source, "blobs", "sha256-" + new string('0', 64)), "not matching digest");
 
             var result = await OllamaModelStoreImporter.ImportKnownStoresAsync(
-                destination, Path.Combine(root, "portable"));
+                destination, root);
 
             Assert.Equal(1, result.FilesSkipped);
             Assert.Empty(Directory.Exists(Path.Combine(destination, "blobs"))
