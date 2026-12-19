@@ -16,6 +16,7 @@ public sealed class VoiceInteractionService : IDisposable
     private SpeechRecognitionEngine? recognizer;
     private bool listening;
     private bool speaking;
+    private DateTimeOffset wakeWindowUntil = DateTimeOffset.MinValue;
     private bool disposed;
 
     public event Action<string>? TranscriptRecognized;
@@ -46,7 +47,7 @@ public sealed class VoiceInteractionService : IDisposable
             recognizer.SpeechRecognized += OnSpeechRecognized;
             recognizer.RecognizeAsync(RecognizeMode.Multiple);
             listening = true;
-            StatusChanged?.Invoke("Microfone ativo • fale naturalmente em português.");
+            StatusChanged?.Invoke("Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar uma fala.");
         }
         catch
         {
@@ -64,15 +65,34 @@ public sealed class VoiceInteractionService : IDisposable
 
         var normalized = RemoveDiacritics(text).ToLowerInvariant();
         if (normalized.Contains("aurix pare") || normalized.Contains("aurix parar") ||
-            normalized.Contains("aurix interrompa") || normalized.Contains("aurix silencio"))
+            normalized.Contains("aurix interrompa") || normalized.Contains("aurix silencio") ||
+            normalized.Contains("nexus pare") || normalized.Contains("nexus parar"))
         {
             StopSpeaking();
+            wakeWindowUntil = DateTimeOffset.MinValue;
             StatusChanged?.Invoke("Comando de interrupção recebido.");
             return;
         }
 
-        if (!speaking)
-            TranscriptRecognized?.Invoke(text);
+        var hasWakeWord = normalized.StartsWith("aurix", StringComparison.Ordinal) ||
+                          normalized.StartsWith("nexus", StringComparison.Ordinal);
+        var command = hasWakeWord
+            ? Regex.Replace(text, @"^\\s*(?:a\\s*)?(?:aurix|nexus)[\\s,.:;!?-]*", "", RegexOptions.IgnoreCase).Trim()
+            : text;
+
+        if (hasWakeWord && command.Length == 0)
+        {
+            wakeWindowUntil = DateTimeOffset.UtcNow.AddSeconds(30);
+            StatusChanged?.Invoke("AURIX ativada • pode falar seu pedido por até 30 segundos.");
+            return;
+        }
+
+        if (!hasWakeWord && DateTimeOffset.UtcNow > wakeWindowUntil) return;
+        if (speaking) return;
+
+        wakeWindowUntil = DateTimeOffset.UtcNow.AddSeconds(30);
+        if (!string.IsNullOrWhiteSpace(command))
+            TranscriptRecognized?.Invoke(command);
     }
 
     public void Speak(string text)
