@@ -1,23 +1,40 @@
 using System.Globalization;
-using System.Speech.Recognition;
 using System.Speech.Synthesis;
 using System.Text;
 using System.Text.RegularExpressions;
+using NAudio.Wave;
+using Whisper.net;
+using Whisper.net.Ggml;
 
 namespace Nexus.App.Services;
 
 /// <summary>
-/// Local Windows speech input/output for the AURIX chat.
-/// Recognition uses an installed pt-BR Windows speech recognizer; audio is not sent to a cloud service.
+/// Local Portuguese speech recognition (Whisper) and Windows speech synthesis for the AURIX chat.
+/// Audio is processed on this computer and is not uploaded to a speech service.
 /// </summary>
 public sealed class VoiceInteractionService : IDisposable
 {
+    private const int SampleRate = 16000;
+    private const int BytesPerSecond = SampleRate * 2;
+    private const int SilenceLimitMs = 1000;
+    private const int MaximumSegmentMs = 15000;
+    private const int MinimumSegmentMs = 350;
+    private const int VoiceActivityThreshold = 280;
+
     private readonly SpeechSynthesizer synthesizer = new();
-    private SpeechRecognitionEngine? recognizer;
+    private readonly SemaphoreSlim transcriptionLock = new(1, 1);
+    private readonly object audioSync = new();
+    private WaveInEvent? waveIn;
+    private WhisperFactory? whisperFactory;
+    private WhisperProcessor? processor;
+    private MemoryStream? currentPcm;
+    private int silenceMilliseconds;
+    private int segmentMilliseconds;
+    private bool segmentActive;
     private bool listening;
     private bool speaking;
-    private DateTimeOffset wakeWindowUntil = DateTimeOffset.MinValue;
     private bool disposed;
+    private DateTimeOffset wakeWindowUntil = DateTimeOffset.MinValue;
 
     public event Action<string>? TranscriptRecognized;
     public event Action<string>? StatusChanged;
@@ -25,46 +42,191 @@ public sealed class VoiceInteractionService : IDisposable
     public bool IsListening => listening;
     public bool IsSpeaking => speaking;
 
-    public void StartListening()
+    public async Task PrepareModelAsync(string modelPath, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
-        if (listening) return;
+        if (File.Exists(modelPath) && new FileInfo(modelPath).Length > 50L * 1024 * 1024)
+            return;
 
-        var portuguese = SpeechRecognitionEngine.InstalledRecognizers()
-            .FirstOrDefault(x => string.Equals(x.Culture.Name, "pt-BR", StringComparison.OrdinalIgnoreCase));
-
-        if (portuguese is null)
-            throw new InvalidOperationException(
-                "O Windows não possui um reconhecedor de fala em português (Brasil). " +
-                "Instale o recurso de reconhecimento de fala em Configurações > Hora e idioma > Idioma e região > Português (Brasil) > Opções de idioma.");
+        var directory = Path.GetDirectoryName(modelPath)
+            ?? throw new ArgumentException("O caminho do modelo de voz é inválido.", nameof(modelPath));
+        Directory.CreateDirectory(directory);
+        var temporaryPath = modelPath + ".partial";
+        StatusChanged?.Invoke("Baixando modelo local de reconhecimento pt-BR (aprox. 150 MB)…");
 
         try
         {
-            recognizer?.Dispose();
-            recognizer = new SpeechRecognitionEngine(portuguese);
-            recognizer.LoadGrammar(new DictationGrammar());
-            recognizer.SetInputToDefaultAudioDevice();
-            recognizer.SpeechRecognized += OnSpeechRecognized;
-            recognizer.RecognizeAsync(RecognizeMode.Multiple);
+            using var modelStream = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(GgmlType.Base);
+            await using (var output = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                await modelStream.CopyToAsync(output, 81920, cancellationToken);
+                await output.FlushAsync(cancellationToken);
+                if (output.Length < 50L * 1024 * 1024)
+                    throw new InvalidDataException("O modelo de voz baixado está incompleto.");
+            }
+
+            File.Move(temporaryPath, modelPath, overwrite: true);
+            StatusChanged?.Invoke("Modelo de fala instalado no SSD.");
+        }
+        finally
+        {
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); } catch { }
+        }
+    }
+
+    public async Task StartListeningAsync(string modelPath, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (listening) return;
+        if (!File.Exists(modelPath))
+            throw new FileNotFoundException("O modelo local de reconhecimento de voz não foi encontrado.", modelPath);
+
+        StatusChanged?.Invoke("Carregando o modelo de fala local…");
+        await Task.Run(() =>
+        {
+            whisperFactory?.Dispose();
+            whisperFactory = WhisperFactory.FromPath(modelPath);
+            processor?.Dispose();
+            processor = whisperFactory.CreateBuilder()
+                .WithLanguage("pt")
+                .Build();
+        }, cancellationToken);
+
+        var capture = new WaveInEvent
+        {
+            DeviceNumber = 0,
+            WaveFormat = new WaveFormat(SampleRate, 16, 1),
+            BufferMilliseconds = 100,
+            NumberOfBuffers = 3
+        };
+        capture.DataAvailable += OnAudioDataAvailable;
+        capture.RecordingStopped += (_, e) =>
+        {
+            if (e.Exception is not null)
+                StatusChanged?.Invoke($"Captura de áudio interrompida: {e.Exception.Message}");
+        };
+
+        try
+        {
+            capture.StartRecording();
+            waveIn = capture;
             listening = true;
-            StatusChanged?.Invoke("Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar uma fala.");
+            StatusChanged?.Invoke("Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar.");
         }
         catch
         {
-            listening = false;
-            recognizer?.Dispose();
-            recognizer = null;
+            capture.Dispose();
             throw;
         }
     }
 
-    private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
+    private void OnAudioDataAvailable(object? sender, WaveInEventArgs e)
     {
-        var text = e.Result?.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(text) || e.Result.Confidence < 0.48) return;
+        byte[]? completedSegment = null;
+        lock (audioSync)
+        {
+            if (!listening || e.BytesRecorded < 2) return;
+
+            var durationMs = Math.Max(1, e.BytesRecorded * 1000 / BytesPerSecond);
+            var averageMagnitude = CalculateAverageMagnitude(e.Buffer, e.BytesRecorded);
+            var voiceDetected = averageMagnitude >= VoiceActivityThreshold;
+
+            if (voiceDetected && !segmentActive)
+            {
+                currentPcm = new MemoryStream();
+                segmentActive = true;
+                silenceMilliseconds = 0;
+                segmentMilliseconds = 0;
+            }
+
+            if (!segmentActive) return;
+
+            currentPcm!.Write(e.Buffer, 0, e.BytesRecorded);
+            segmentMilliseconds += durationMs;
+            silenceMilliseconds = voiceDetected ? 0 : silenceMilliseconds + durationMs;
+
+            if ((silenceMilliseconds >= SilenceLimitMs || segmentMilliseconds >= MaximumSegmentMs) &&
+                segmentMilliseconds >= MinimumSegmentMs)
+            {
+                completedSegment = currentPcm.ToArray();
+                currentPcm.Dispose();
+                currentPcm = null;
+                segmentActive = false;
+                silenceMilliseconds = 0;
+                segmentMilliseconds = 0;
+            }
+        }
+
+        if (completedSegment is not null)
+            _ = TranscribeSegmentAsync(completedSegment);
+    }
+
+    private static int CalculateAverageMagnitude(byte[] buffer, int bytesRecorded)
+    {
+        long total = 0;
+        var samples = bytesRecorded / 2;
+        for (var i = 0; i + 1 < bytesRecorded; i += 2)
+            total += Math.Abs((int)BitConverter.ToInt16(buffer, i));
+        return samples == 0 ? 0 : (int)(total / samples);
+    }
+
+    private async Task TranscribeSegmentAsync(byte[] pcm)
+    {
+        await transcriptionLock.WaitAsync();
+        try
+        {
+            var activeProcessor = processor;
+            if (!listening || activeProcessor is null) return;
+
+            using var wav = CreateWaveStream(pcm);
+            var transcript = new StringBuilder();
+            await foreach (var segment in activeProcessor.ProcessAsync(wav))
+                transcript.Append(segment.Text);
+
+            HandleRecognizedText(transcript.ToString());
+        }
+        catch (Exception ex)
+        {
+            StatusChanged?.Invoke($"Falha no reconhecimento local: {ex.Message}");
+        }
+        finally
+        {
+            transcriptionLock.Release();
+        }
+    }
+
+    private static MemoryStream CreateWaveStream(byte[] pcm)
+    {
+        var stream = new MemoryStream(pcm.Length + 44);
+        using (var writer = new BinaryWriter(stream, Encoding.ASCII, leaveOpen: true))
+        {
+            writer.Write(Encoding.ASCII.GetBytes("RIFF"));
+            writer.Write(36 + pcm.Length);
+            writer.Write(Encoding.ASCII.GetBytes("WAVE"));
+            writer.Write(Encoding.ASCII.GetBytes("fmt "));
+            writer.Write(16);
+            writer.Write((short)1);
+            writer.Write((short)1);
+            writer.Write(SampleRate);
+            writer.Write(BytesPerSecond);
+            writer.Write((short)2);
+            writer.Write((short)16);
+            writer.Write(Encoding.ASCII.GetBytes("data"));
+            writer.Write(pcm.Length);
+            writer.Write(pcm);
+        }
+        stream.Position = 0;
+        return stream;
+    }
+
+    private void HandleRecognizedText(string text)
+    {
+        text = text.Trim();
+        if (text.Length < 2) return;
 
         var normalized = Regex.Replace(RemoveDiacritics(text).ToLowerInvariant(), @"[^\w\s]", " ");
         normalized = Regex.Replace(normalized, @"\s+", " ").Trim();
+
         if (normalized.Contains("aurix pare") || normalized.Contains("aurix parar") ||
             normalized.Contains("aurix interrompa") || normalized.Contains("aurix silencio") ||
             normalized.Contains("nexus pare") || normalized.Contains("nexus parar"))
@@ -101,19 +263,22 @@ public sealed class VoiceInteractionService : IDisposable
         ObjectDisposedException.ThrowIf(disposed, this);
         if (string.IsNullOrWhiteSpace(text)) return;
 
+        var portugueseVoice = synthesizer.GetInstalledVoices()
+            .FirstOrDefault(x => x.Enabled &&
+                x.VoiceInfo.Culture.Name.StartsWith("pt-BR", StringComparison.OrdinalIgnoreCase));
+        if (portugueseVoice is null)
+        {
+            StatusChanged?.Invoke("Nenhuma voz pt-BR instalada no Windows. A resposta continua disponível no chat.");
+            return;
+        }
+
         var speechText = PrepareForSpeech(text);
         if (speechText.Length == 0) return;
 
         synthesizer.SpeakAsyncCancelAll();
         synthesizer.SpeakCompleted -= OnSpeakCompleted;
         synthesizer.SpeakCompleted += OnSpeakCompleted;
-
-        var portugueseVoice = synthesizer.GetInstalledVoices()
-            .FirstOrDefault(x => x.Enabled &&
-                x.VoiceInfo.Culture.Name.StartsWith("pt-BR", StringComparison.OrdinalIgnoreCase));
-        if (portugueseVoice is not null)
-            synthesizer.SelectVoice(portugueseVoice.VoiceInfo.Name);
-
+        synthesizer.SelectVoice(portugueseVoice.VoiceInfo.Name);
         speaking = true;
         StatusChanged?.Invoke("AURIX está respondendo por voz…");
         synthesizer.SpeakAsync(speechText);
@@ -136,9 +301,17 @@ public sealed class VoiceInteractionService : IDisposable
     {
         if (!listening) return;
         listening = false;
-        try { recognizer?.RecognizeAsyncCancel(); } catch (InvalidOperationException) { }
-        recognizer?.Dispose();
-        recognizer = null;
+        try { waveIn?.StopRecording(); } catch (InvalidOperationException) { }
+        waveIn?.Dispose();
+        waveIn = null;
+        lock (audioSync)
+        {
+            currentPcm?.Dispose();
+            currentPcm = null;
+            segmentActive = false;
+            silenceMilliseconds = 0;
+            segmentMilliseconds = 0;
+        }
         StatusChanged?.Invoke("Microfone desligado.");
     }
 
@@ -164,8 +337,10 @@ public sealed class VoiceInteractionService : IDisposable
         if (disposed) return;
         StopListening();
         StopSpeaking();
-        recognizer?.Dispose();
+        processor?.Dispose();
+        whisperFactory?.Dispose();
         synthesizer.Dispose();
+        transcriptionLock.Dispose();
         disposed = true;
     }
 }
