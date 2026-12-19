@@ -310,7 +310,7 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private static void Clear(StringBuilder value)
     {
-        for (var i = 0; i < value.Length; i++) value[i] = '\\0';
+        for (var i = 0; i < value.Length; i++) value[i] = '\0';
         value.Clear();
     }
 
