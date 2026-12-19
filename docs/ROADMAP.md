@@ -60,12 +60,13 @@
 
 
 ## Interação por voz — 1.36
-- [x] Serviço local de reconhecimento de fala do Windows com preferência por pt-BR.
+- [x] Reconhecimento local pt-BR por Whisper CPU, com modelo Base armazenado no SSD e download inicial autorizado.
 - [x] Ativação e encerramento da sessão de microfone por controle explícito no chat.
 - [x] Envio do texto reconhecido pelo mesmo pipeline de conversa digitada, preservando contexto e histórico.
 - [x] Síntese local das respostas da AURIX, com opção para desativar a leitura.
 - [x] Interrupção da fala por botão e pelos comandos “AURIX, pare” / “NEXUS, pare”.
 - [x] Palavra-chave AURIX (NEXUS como alias) com janela de conversa de 30 segundos, somente após ativação manual do microfone.
+- [x] Captura de áudio local e segmentação automática por silêncio para transcrição contínua.
 - [ ] Validar compilação, testes e pacote portátil no CI.
-- [ ] Validar reconhecimento pt-BR e síntese em computadores Windows com diferentes pacotes de idioma e dispositivos de áudio.
+- [ ] Validar reconhecimento pt-BR em computadores Windows com diferentes microfones; validar síntese com voz pt-BR instalada.
 - [ ] Avaliar ativação automática por palavra-chave ao abrir o aplicativo, após validação de consumo de recursos, privacidade e falsos acionamentos.
