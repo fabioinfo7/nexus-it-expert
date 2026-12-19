@@ -250,11 +250,11 @@ public sealed class RemoteComputerCenterWindow : Window
         var dialog = new Window { Title = "Autenticação remota • AURIX", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
         var panel = new StackPanel { Margin = new Thickness(22) };
         panel.Children.Add(new TextBlock { Text = "Como deseja autenticar neste computador?", Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
-        var current = new CheckBox { Content = "Usar a conta do Windows atual", IsChecked = true, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) }; panel.Children.Add(current);
+        var current = new CheckBox { Content = "Usar a conta do Windows atual (sem solicitar credenciais)", IsChecked = false, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) }; panel.Children.Add(current);
         panel.Children.Add(new TextBlock { Text = "Usuário (DOMÍNIO\\usuário ou usuário@domínio)", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 0, 0, 5) });
-        var username = new TextBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(username);
+        var username = new TextBox { Text = $"{Environment.UserDomainName}\\{Environment.UserName}", Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = true }; panel.Children.Add(username);
         panel.Children.Add(new TextBlock { Text = "Senha", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 12, 0, 5) });
-        var password = new PasswordBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(password);
+        var password = new PasswordBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = true }; panel.Children.Add(password);
         panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A AURIX tenta WinRM HTTPS, WinRM HTTP e WMI/DCOM, conforme o que estiver habilitado na estação.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
         current.Checked += (_, _) => { username.IsEnabled = false; password.IsEnabled = false; };
         current.Unchecked += (_, _) => { username.IsEnabled = true; password.IsEnabled = true; };
