@@ -296,7 +296,7 @@ public sealed class RemoteComputerCenterWindow : Window
         AddDetail("Computador", t);
         if (statuses.Get(t) is { } status)
         {
-            AddDetail("Conectividade TCP 5986", status.TcpReachable ? "Acessível" : "Indisponível");
+            AddDetail("Conectividade de gerenciamento", status.TcpReachable ? "Porta de gerenciamento acessível" : "Indisponível");
             AddDetail("Última verificação", status.CheckedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss"));
             AddDetail("Resultado", status.Message);
         }
