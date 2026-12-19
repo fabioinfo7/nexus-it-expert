@@ -42,31 +42,35 @@ internal static class RemotePowerShellTransport
                     $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
                 }
 
-                # Primeiro tenta exatamente o fluxo validado no PowerShell manual:
+                # Com credenciais explícitas, reproduz exatamente o fluxo do script PowerShell validado:
                 # Invoke-Command -ComputerName -Credential -Authentication Negotiate.
-                try {
-                    $invoke = @{
-                        ComputerName = $target
-                        Authentication = 'Negotiate'
-                        ArgumentList = @($target)
-                        ErrorAction = 'Stop'
-                        ScriptBlock = {
-                            param($target)
-            __AURIX_WINRM_QUERY__
-                        }
-                    }
-                    if ($credential) { $invoke.Credential = $credential }
-                    $data = Invoke-Command @invoke
-                    $transport = 'WinRM-HTTP-Negotiate'
-                } catch {
-                    $connectionFailures.Add('WinRM HTTP/Negotiate: ' + $_.Exception.Message)
-                }
-
-                if ($null -eq $data) {
+                # Não tenta outros transportes silenciosamente: isso mascara falhas de autenticação
+                # e pode consumir todo o timeout antes de apresentar o erro real.
+                if ($credential) {
                     try {
                         $invoke = @{
                             ComputerName = $target
-                            UseSSL = $true
+                            Authentication = 'Negotiate'
+                            ArgumentList = @($target)
+                            ErrorAction = 'Stop'
+                            ScriptBlock = {
+                                param($target)
+            __AURIX_WINRM_QUERY__
+                            }
+                            Credential = $credential
+                        }
+                        $data = Invoke-Command @invoke
+                        $transport = 'WinRM-HTTP-Negotiate'
+                    } catch {
+                        throw ('Falha na autenticação/execução WinRM HTTP com as credenciais informadas. ' + $_.Exception.Message)
+                    }
+                }
+                else {
+                    # Sem credenciais explícitas, usa a identidade Windows atual e mantém
+                    # os transportes alternativos como fallback controlado.
+                    try {
+                        $invoke = @{
+                            ComputerName = $target
                             Authentication = 'Negotiate'
                             ArgumentList = @($target)
                             ErrorAction = 'Stop'
@@ -75,35 +79,50 @@ internal static class RemotePowerShellTransport
             __AURIX_WINRM_QUERY__
                             }
                         }
-                        if ($credential) { $invoke.Credential = $credential }
                         $data = Invoke-Command @invoke
-                        $transport = 'WinRM-HTTPS'
+                        $transport = 'WinRM-HTTP-Negotiate'
                     } catch {
-                        $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
+                        $connectionFailures.Add('WinRM HTTP/Negotiate: ' + $_.Exception.Message)
                     }
-                }
 
-                if ($null -eq $data) {
-                    $connectionFailures.Add('WinRM indisponível; tentando WMI/DCOM.')
-                }
-
-                if ($null -eq $data) {
-                    try {
-                        $dcomOptions = New-CimSessionOption -Protocol Dcom
-                        if ($credential) {
-                            $cimSession = New-CimSession -ComputerName $target -Credential $credential -SessionOption $dcomOptions -ErrorAction Stop
-                        } else {
-                            $cimSession = New-CimSession -ComputerName $target -SessionOption $dcomOptions -ErrorAction Stop
+                    if ($null -eq $data) {
+                        try {
+                            $invoke = @{
+                                ComputerName = $target
+                                UseSSL = $true
+                                Authentication = 'Negotiate'
+                                ArgumentList = @($target)
+                                ErrorAction = 'Stop'
+                                ScriptBlock = {
+                                    param($target)
+            __AURIX_WINRM_QUERY__
+                                }
+                            }
+                            $data = Invoke-Command @invoke
+                            $transport = 'WinRM-HTTPS'
+                        } catch {
+                            $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
                         }
-                    } catch {
-                        $connectionFailures.Add('WMI/DCOM: ' + $_.Exception.Message)
-                        throw ('Não foi possível autenticar ou abrir uma sessão remota. ' + ($connectionFailures -join ' | '))
                     }
-                    $transport = 'WMI-DCOM'
-                    $data = & {
-                        param($cimSession, $target)
+
+                    if ($null -eq $data) {
+                        $connectionFailures.Add('WinRM indisponível; tentando WMI/DCOM.')
+                    }
+
+                    if ($null -eq $data) {
+                        try {
+                            $dcomOptions = New-CimSessionOption -Protocol Dcom
+                            $cimSession = New-CimSession -ComputerName $target -SessionOption $dcomOptions -ErrorAction Stop
+                        } catch {
+                            $connectionFailures.Add('WMI/DCOM: ' + $_.Exception.Message)
+                            throw ('Não foi possível abrir uma sessão remota. ' + ($connectionFailures -join ' | '))
+                        }
+                        $transport = 'WMI-DCOM'
+                        $data = & {
+                            param($cimSession, $target)
             __AURIX_DCOM_QUERY__
-                    } $cimSession $target
+                        } $cimSession $target
+                    }
                 }
 
                 if ($null -eq $data) { throw 'O computador remoto não retornou dados.' }
