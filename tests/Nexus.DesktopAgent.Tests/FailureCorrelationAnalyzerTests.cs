@@ -25,8 +25,8 @@ public sealed class FailureCorrelationAnalyzerTests
             Pattern("Falha de serviço do Windows", DateTimeOffset.Parse("2026-12-18T10:12:00Z"), DateTimeOffset.Parse("2026-12-18T10:13:00Z"))
         ]);
         Assert.Contains(close, x => x.Code == "APP_SERVICE_TIME_CORRELATION" && x.Confidence == "Low");
-        Assert.Contains(close.Single(x => x.Code == "APP_SERVICE_TIME_CORRELATION").Explanation,
-            "não prova", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("não prova", close.Single(x => x.Code == "APP_SERVICE_TIME_CORRELATION").Explanation,
+            StringComparison.OrdinalIgnoreCase);
 
         var distant = FailureCorrelationAnalyzer.Analyze([
             Pattern("Falha de aplicativo", DateTimeOffset.Parse("2026-12-18T10:00:00Z"), DateTimeOffset.Parse("2026-12-18T10:01:00Z")),
