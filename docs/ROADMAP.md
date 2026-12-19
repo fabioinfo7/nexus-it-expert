@@ -21,7 +21,7 @@
 ## Em desenvolvimento — arquitetura portátil
 - [x] 1.17 — Gerenciador inicial do runtime Ollama portátil: procura apenas o executável dentro do SSD, direciona modelos para Data/AI/Models, inicia e encerra o processo próprio, sem instalar ou adotar runtime do Windows (CI validado).\n- [x] 1.18 — Gerenciador de download de modelos pelo endpoint loopback portátil, com validação de identificador, progresso NDJSON, cancelamento e confirmação explícita de conclusão (CI pendente).
 
-- [x] 1.29 — Análise explicável de causas prováveis a partir de assinaturas de eventos, correlação temporal limitada a 15 minutos e recomendações seguras (CI pendente).
+- [x] 1.29 — Análise explicável de causas prováveis a partir de assinaturas de eventos, correlação temporal limitada a 15 minutos e recomendações seguras (CI validado).\n- [x] 1.30 — Priorização transparente das hipóteses por severidade do sinal e recorrência, separada do nível de confiança; cartões de diagnóstico exibem prioridade e confiança (CI pendente).
 
 ## Futuras fases
 - [ ] Backup e recuperação com manifesto, hashes, retomada e restauração segura.

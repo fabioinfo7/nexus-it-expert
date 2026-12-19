@@ -13,6 +13,7 @@ public sealed class FailureCorrelationAnalyzerTests
         ]);
         var cause = Assert.Single(result);
         Assert.Equal("OUTLOOK_APP_FAILURE", cause.Code);
+        Assert.Equal("Baixa", cause.Priority);
         Assert.Equal("Medium", cause.Confidence);
         Assert.Contains("suplementos", cause.Recommendation, StringComparison.OrdinalIgnoreCase);
     }

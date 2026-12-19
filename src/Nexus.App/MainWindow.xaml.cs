@@ -1170,7 +1170,7 @@ public partial class MainWindow : Window
                 });
                 content.Children.Add(new TextBlock
                 {
-                    Text = $"CONFIANÇA {cause.Confidence.ToUpperInvariant()}",
+                    Text = $"PRIORIDADE {cause.Priority.ToUpperInvariant()}  •  CONFIANÇA {cause.Confidence.ToUpperInvariant()}",
                     FontSize = 10, FontWeight = FontWeights.Bold,
                     Foreground = new SolidColorBrush(confidenceColor), Margin = new Thickness(0, 5, 0, 8)
                 });

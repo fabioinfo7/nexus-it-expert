@@ -3,7 +3,7 @@ using Nexus.DesktopAgent.Models;
 namespace Nexus.DesktopAgent.Services.Support;
 
 public sealed record ProbableCause(
-    string Code, string Title, string Confidence, string Explanation,
+    string Code, string Title, string Priority, string Confidence, string Explanation,
     string Recommendation, IReadOnlyList<string> Evidence);
 
 /// <summary>Turns event metadata patterns into cautious, explainable troubleshooting hypotheses.</summary>
@@ -37,7 +37,11 @@ public static class FailureCorrelationAnalyzer
                     "Compare os horários dos eventos com o início do problema e investigue o componente indicado pela origem.")
             };
 
-            results.Add(new ProbableCause(code, title, confidence,
+            var priority = pattern.Severity.Equals("High", StringComparison.OrdinalIgnoreCase) || pattern.Count >= 10
+                ? "Alta"
+                : pattern.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase) || pattern.Count >= 3
+                    ? "Média" : "Baixa";
+            results.Add(new ProbableCause(code, title, priority, confidence,
                 $"{explanation} Ocorrências: {pattern.Count}; IDs: {string.Join(", ", pattern.EventIds)}; intervalo: {pattern.FirstSeen:O} a {pattern.LastSeen:O}.",
                 recommendation,
                 [$"Categoria: {pattern.Category}", $"IDs: {string.Join(", ", pattern.EventIds)}", $"Origens: {string.Join(", ", pattern.Sources)}"]));
@@ -49,14 +53,17 @@ public static class FailureCorrelationAnalyzer
         {
             var related = app.Where(x => IntervalsOverlapWithin(x, service, CorrelationWindow)).ToArray();
             results.Add(new ProbableCause("APP_SERVICE_TIME_CORRELATION",
-                "Falhas de aplicativo próximas a falhas de serviço", "Low",
+                "Falhas de aplicativo próximas a falhas de serviço", "Baixa", "Low",
                 "Eventos de aplicativo e de serviço ocorreram dentro de uma janela de 15 minutos. A proximidade temporal é uma pista para investigação, não prova que um causou o outro.",
                 "Compare os horários exatos, identifique o serviço citado no evento original e verifique se o aplicativo depende dele. Não reinicie serviços nem altere configurações automaticamente.",
                 related.Select(x => $"{x.Category}: {x.FirstSeen:O}–{x.LastSeen:O}")
                     .Append($"Falha de serviço: {service.FirstSeen:O}–{service.LastSeen:O}").ToArray()));
         }
 
-        return results.OrderByDescending(x => x.Confidence == "Medium").ThenBy(x => x.Title, StringComparer.Ordinal).ToArray();
+        return results.OrderByDescending(x => x.Priority == "Alta")
+            .ThenByDescending(x => x.Priority == "Média")
+            .ThenByDescending(x => x.Confidence == "Medium")
+            .ThenBy(x => x.Title, StringComparer.Ordinal).ToArray();
     }
 
     private static bool IntervalsOverlapWithin(ApplicationFailurePattern a, ApplicationFailurePattern b, TimeSpan window) =>
