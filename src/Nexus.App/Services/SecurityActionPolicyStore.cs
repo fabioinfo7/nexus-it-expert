@@ -20,9 +20,7 @@ public sealed class SecurityActionPolicyStore
     private static readonly SecurityActionDefinition[] Definitions =
     [
         new("local_inventory_read", "Consultar informações do computador local",
-            "Ler hardware, Windows, memória, discos e rede deste computador.", "Consultas locais", true, true, "Disponível"),
-        new("local_event_logs_read", "Consultar logs e eventos do Windows",
-            "Ler eventos de erro e avisos para investigar falhas.", "Consultas locais", true, true, "Disponível"),
+            "Ler hardware, Windows, memória, discos, rede e dados de diagnóstico deste computador.", "Consultas locais", true, true, "Disponível"),
         new("remote_inventory_read", "Coletar inventário de computadores remotos",
             "Ler sistema operacional, hardware, discos, rede, programas, serviços, processos e eventos.", "Acesso remoto", true, true, "Disponível quando a máquina permitir acesso remoto"),
         new("remote_details_read", "Consultar serviços e processos remotos",
