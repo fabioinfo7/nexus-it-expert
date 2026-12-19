@@ -561,10 +561,11 @@ public partial class MainWindow : Window
     private async Task ShowAiModelsAsync()
     {
         PlaceholderTitle.Text = "Central de modelos de IA";
-        PlaceholderDescription.Text = "Gerencie os modelos do runtime Ollama iniciado pela AURIX. Todos os modelos ficam exclusivamente em Data\\AI\\Models, dentro da pasta da AURIX. O caminho completo é exibido abaixo.";
+        PlaceholderDescription.Text = "Aqui você escolhe qual modelo conversa com a AURIX, acompanha os modelos baixados e controla quais ficam carregados na memória do computador.";
+
         if (!portableRuntimeReady || portableAiRuntime is null)
         {
-            AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\\n\\nA AURIX não utilizará uma instalação Ollama encontrada no Windows.");
+            AddInfo("Runtime portátil indisponível", portableRuntimeMessage + "\n\nA AURIX não utilizará uma instalação Ollama encontrada no Windows.");
             var prepare = new Button { Content = "Preparar runtime oficial no SSD", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 12, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
             var status = new TextBlock { Text = "O download pode ultrapassar 1 GB. O pacote será validado por SHA-256 antes da extração.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) };
             PlaceholderContent.Children.Add(prepare);
@@ -599,8 +600,6 @@ public partial class MainWindow : Window
         var layout = portableAiRuntime.Layout;
         Directory.CreateDirectory(layout.ModelsDirectory);
         var installation = await portableAiRuntime.InspectInstallationAsync();
-        AddInfo("Integridade do runtime portátil",
-            $"{installation.Message}\nVersão: {(installation.Version.Length > 0 ? installation.Version : "não identificada")}\nExecutável: {layout.RuntimeExecutable}\nTamanho: {installation.ExecutableSizeBytes / 1048576d:F1} MB");
         var modelPath = layout.ModelsDirectory;
         var driveRoot = Path.GetPathRoot(layout.RootDirectory);
         var freeSpace = "não identificado";
@@ -609,56 +608,93 @@ public partial class MainWindow : Window
             if (!string.IsNullOrWhiteSpace(driveRoot))
             {
                 var drive = new DriveInfo(driveRoot);
-                freeSpace = drive.IsReady ? $"{drive.AvailableFreeSpace / 1073741824d:F1} GB livres na unidade" : "unidade indisponível";
+                freeSpace = drive.IsReady ? $"{drive.AvailableFreeSpace / 1073741824d:F1} GB livres" : "unidade indisponível";
             }
         }
         catch (Exception) { }
 
-        AddInfo("Pasta exclusiva dos modelos de IA", $"CAMINHO COMPLETO:\\n{modelPath}\\n\\nOs arquivos de modelos serão armazenados nesta pasta, independentemente de o aplicativo estar no SSD externo ou em outra unidade.\\nEspaço disponível: {freeSpace}\\nRuntime portátil: {layout.RuntimeExecutable}");
-        var openModelsFolder = new Button { Content = "Abrir pasta dos modelos", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 14) };
-        openModelsFolder.Click += (_, _) => { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = modelPath, UseShellExecute = true }); } catch (Exception ex) { MessageBox.Show(this, $"Não foi possível abrir a pasta: {ex.Message}", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); } };
-        PlaceholderContent.Children.Add(openModelsFolder);
-        var hardware = new WindowsAiHardwareScanner().Collect();
-        var gpuText = hardware.Gpus.Count == 0 ? "GPU não identificada" : string.Join("; ", hardware.Gpus.Select(g =>
-            $"{g.Name} ({(g.DedicatedMemoryBytes.HasValue ? $"{g.DedicatedMemoryBytes.Value / 1073741824d:F1} GB dedicados" : "VRAM não informada pelo Windows")})"));
-        AddInfo("Hardware detectado", $"CPU: {hardware.CpuName}\\nProcessadores lógicos: {hardware.LogicalProcessors}\\nRAM: {(hardware.TotalMemoryBytes > 0 ? $"{hardware.TotalMemoryGb:F1} GB" : "não identificada")}\\nGPU: {gpuText}\\nArquitetura: {hardware.Architecture}\\n\\nA detecção é somente leitura. A memória de vídeo reportada pelo WMI pode estar ausente ou limitada a 4 GB.");
-        var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
-        AddInfo("Recomendações de modelos", string.Join("\\n", recommendations.Select(x => $"{x.Model} — {x.Profile}: {x.Reason}")));
-        AddInfo("Perfil automático de desempenho", $"Modo: {inferenceProfile.PerformanceMode}\\nContexto: {inferenceProfile.ContextTokens:N0} tokens\\nThreads CPU: {inferenceProfile.CpuThreads}\\nGPU: {inferenceProfile.GpuStrategy}\\n{inferenceProfile.Rationale}");
         EnsureModelManager();
+        var hardware = new WindowsAiHardwareScanner().Collect();
+        var recommendations = WindowsAiHardwareScanner.Recommend(hardware);
+        var bestRecommendation = recommendations
+            .OrderByDescending(x => x.Model.Contains(":7b", StringComparison.OrdinalIgnoreCase) ? 3 :
+                                    x.Model.Contains(":3b", StringComparison.OrdinalIgnoreCase) ? 2 : 1)
+            .FirstOrDefault() ?? new AiModelRecommendation("llama3.2:1b", "Leve", "Opção compacta para iniciar.");
 
-        var catalog = new StackPanel { Margin = new Thickness(0, 10, 0, 12) };
-        catalog.Children.Add(new TextBlock { Text = "MODELOS SUGERIDOS PARA COMEÇAR", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+        var hardwareSummary = $"CPU: {hardware.CpuName}\nRAM: {(hardware.TotalMemoryBytes > 0 ? $"{hardware.TotalMemoryGb:F1} GB" : "não identificada")}\nGPU: {(hardware.Gpus.Count == 0 ? "não identificada" : string.Join("; ", hardware.Gpus.Select(g => $"{g.Name} ({(g.DedicatedMemoryBytes.HasValue ? $"{g.DedicatedMemoryBytes.Value / 1073741824d:F1} GB de VRAM" : "VRAM não informada")}")))}";
+        AddInfo("Seu computador", hardwareSummary);
+        AddInfo("Runtime e armazenamento", $"{installation.Message}\nVersão: {(installation.Version.Length > 0 ? installation.Version : "não identificada")}\nPasta dos modelos: {modelPath}\nEspaço livre: {freeSpace}");
+
+        var recommendationCard = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(20, 42, 67)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(52, 180, 219)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(16),
+            Margin = new Thickness(0, 10, 0, 14)
+        };
+        var recommendationStack = new StackPanel();
+        recommendationStack.Children.Add(new TextBlock { Text = "RECOMENDAÇÃO PARA ESTE COMPUTADOR", Foreground = new SolidColorBrush(Color.FromRgb(112, 231, 250)), FontSize = 10, FontWeight = FontWeights.Bold });
+        recommendationStack.Children.Add(new TextBlock { Text = bestRecommendation.Model, FontSize = 21, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 3) });
+        recommendationStack.Children.Add(new TextBlock { Text = $"{bestRecommendation.Profile} • {bestRecommendation.Reason}", Foreground = new SolidColorBrush(Color.FromRgb(196, 211, 231)), TextWrapping = TextWrapping.Wrap });
+        recommendationStack.Children.Add(new TextBlock { Text = "A recomendação considera RAM e VRAM informadas pelo Windows. O desempenho real também depende da CPU, de outros programas abertos e da quantização do modelo.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        recommendationCard.Child = recommendationStack;
+        PlaceholderContent.Children.Add(recommendationCard);
+
+        var explanation = new TextBlock
+        {
+            Text = "Entenda os seletores: “Usar no chat” escolhe o modelo que responderá às suas mensagens. “Carregado na memória” mantém o modelo preparado para responder mais rápido e consome RAM/VRAM. Você pode descarregá-lo quando não estiver usando.",
+            Foreground = new SolidColorBrush(Color.FromRgb(174, 190, 213)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        PlaceholderContent.Children.Add(explanation);
+
+        var progressBar = new ProgressBar { Height = 9, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 8, 0, 6), Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)), Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)) };
+        var feedback = new TextBlock { Text = "Consultando modelos baixados e modelos carregados na memória…", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
+        var installedRows = new StackPanel { Margin = new Thickness(0, 4, 0, 14) };
+        var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+        PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS BAIXADOS NESTE SSD", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
+        PlaceholderContent.Children.Add(refreshButton);
+        PlaceholderContent.Children.Add(installedRows);
+        PlaceholderContent.Children.Add(new TextBlock { Text = "BAIXAR OUTROS MODELOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
+
         var modelInput = new TextBox
         {
-            Text = "qwen2.5:3b", MaxLength = 128, Width = 360,
+            Text = bestRecommendation.Model, MaxLength = 128, Width = 300,
             Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)), Foreground = Brushes.White,
             BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)), BorderThickness = new Thickness(1),
             Padding = new Thickness(11), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Left
         };
-        foreach (var item in new[] { ("qwen2.5:3b", "Equilíbrio para testes gerais"), ("llama3.2:1b", "Modelo compacto para máquinas mais limitadas"), ("gemma2:2b", "Alternativa compacta para avaliação") })
+        var pullButton = new Button { Content = "Baixar modelo selecionado", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 10, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var catalog = new StackPanel { Margin = new Thickness(0, 4, 0, 8) };
+        var availableModels = new[]
         {
-            var option = new Button { Content = $"{item.Item1}   •   {item.Item2}", Style = (Style)FindResource("Nav"), HorizontalContentAlignment = HorizontalAlignment.Left };
+            ("llama3.2:1b", "Leve", "Para computadores com menos memória."),
+            ("gemma2:2b", "Compacto", "Alternativa leve para tarefas gerais."),
+            ("qwen2.5:3b", "Equilibrado", "Boa opção para uso geral em computadores intermediários."),
+            ("qwen2.5:7b", "Mais exigente", "Para máquinas com mais RAM e GPU compatível.")
+        };
+        foreach (var item in availableModels)
+        {
+            var option = new Button
+            {
+                Content = $"{item.Item1}   •   {item.Item2} — {item.Item3}",
+                Style = (Style)FindResource("Nav"),
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(10, 8, 10, 8)
+            };
             option.Click += (_, _) => modelInput.Text = item.Item1;
             catalog.Children.Add(option);
         }
         PlaceholderContent.Children.Add(catalog);
-        PlaceholderContent.Children.Add(new TextBlock { Text = "IDENTIFICADOR DO MODELO OLLAMA", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 7) });
+        PlaceholderContent.Children.Add(new TextBlock { Text = "Identificador Ollama (também aceita outros modelos compatíveis)", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 7) });
         PlaceholderContent.Children.Add(modelInput);
-
-        var progressBar = new ProgressBar { Height = 9, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 12, 0, 6), Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)), Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)) };
-        var feedback = new TextBlock { Text = "Pronto para consultar os modelos instalados no SSD.", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
-        var installed = new ListBox { Background = new SolidColorBrush(Color.FromRgb(13, 23, 40)), Foreground = Brushes.White, BorderBrush = new SolidColorBrush(Color.FromRgb(42, 60, 86)), BorderThickness = new Thickness(1), MaxHeight = 180, Padding = new Thickness(5) };
-        var pullButton = new Button { Content = "Baixar modelo para o SSD", Style = (Style)FindResource("Primary"), Margin = new Thickness(0, 12, 8, 8), HorizontalAlignment = HorizontalAlignment.Left };
-        var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), Margin = new Thickness(0, 12, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        buttons.Children.Add(pullButton);
-        buttons.Children.Add(refreshButton);
-        PlaceholderContent.Children.Add(buttons);
+        PlaceholderContent.Children.Add(pullButton);
         PlaceholderContent.Children.Add(progressBar);
         PlaceholderContent.Children.Add(feedback);
-        PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS INSTALADOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 8) });
-        PlaceholderContent.Children.Add(installed);
+
         modelPullUiUpdate = p =>
         {
             if (p.Percent is double percent) progressBar.Value = percent;
@@ -666,41 +702,115 @@ public partial class MainWindow : Window
                 ? $"Download em segundo plano: {activeModelPullName} • {activeModelPullStatus}"
                 : activeModelPullStatus;
             pullButton.IsEnabled = !activeModelPullRunning;
-            pullButton.Content = activeModelPullRunning ? "Download em andamento…" : "Baixar modelo para o SSD";
+            pullButton.Content = activeModelPullRunning ? "Download em andamento…" : "Baixar modelo selecionado";
         };
 
-        async Task ReloadModelsAsync()
+        async Task<HashSet<string>> GetLoadedModelNamesAsync(HttpClient client)
         {
-            try
+            using var response = await client.GetAsync("api/ps");
+            response.EnsureSuccessStatusCode();
+            using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (document.RootElement.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array)
             {
-                using var client = new OllamaRuntimeClient();
-                var models = await client.GetModelsAsync();
-                installed.Items.Clear();
-                foreach (var model in models)
-                    installed.Items.Add(new ListBoxItem { Content = $"{model.Name}   •   {(model.SizeBytes ?? 0) / 1073741824d:F2} GB", Tag = model.Name, Padding = new Thickness(8) });
-                feedback.Text = models.Count == 0 ? "Nenhum modelo instalado. Escolha uma opção acima para baixar." : $"{models.Count} modelo(s) disponível(is). Selecione um para ativar na conversa.";
-                if (models.Count == 0) return;
-                var selected = models.FirstOrDefault(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)) ?? models[0];
-                selectedModel = selected.Name;
-                PersistSelectedModelPreference(selectedModel);
-                installed.SelectedItem = installed.Items.OfType<ListBoxItem>().FirstOrDefault(x => string.Equals(x.Tag as string, selectedModel, StringComparison.OrdinalIgnoreCase));
-                aiClient?.Dispose();
-                aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = selectedModel }, inferenceProfile);
-                AiStatusText.Text = $"IA portátil: {selectedModel}";
+                foreach (var entry in models.EnumerateArray())
+                    if (entry.TryGetProperty("name", out var name) && name.GetString() is string value && !string.IsNullOrWhiteSpace(value))
+                        names.Add(value);
             }
-            catch (Exception ex) { feedback.Text = $"Falha ao consultar modelos locais: {ex.Message}"; }
+            return names;
         }
 
-        installed.SelectionChanged += (_, _) =>
+        async Task SetModelLoadedAsync(string model, bool load)
         {
-            if (installed.SelectedItem is not ListBoxItem { Tag: string model }) return;
+            using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(10) };
+            var payload = JsonSerializer.Serialize(new { model, prompt = "", stream = false, keep_alive = load ? "5m" : "0" });
+            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+            using var response = await client.PostAsync("api/generate", content);
+            response.EnsureSuccessStatusCode();
+        }
+
+        void SelectChatModel(string model)
+        {
             selectedModel = model;
             PersistSelectedModelPreference(selectedModel);
             aiClient?.Dispose();
             aiClient = new OllamaRuntimeClient(new OllamaRuntimeOptions { Model = model }, inferenceProfile);
-            AiStatusText.Text = $"IA portátil: {model}";
-            feedback.Text = $"Modelo ativo na conversa: {model}";
-        };
+            AiStatusText.Text = $"IA portátil: {selectedModel}";
+            feedback.Text = $"Modelo selecionado para responder no chat: {model}.";
+        }
+
+        async Task ReloadModelsAsync()
+        {
+            refreshButton.IsEnabled = false;
+            try
+            {
+                using var client = new OllamaRuntimeClient();
+                var models = await client.GetModelsAsync();
+                var loaded = await GetLoadedModelNamesAsync(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromSeconds(30) });
+                installedRows.Children.Clear();
+
+                if (models.Count == 0)
+                {
+                    installedRows.Children.Add(new TextBlock { Text = "Nenhum modelo foi baixado ainda. Escolha um modelo na lista abaixo para fazer o download.", Foreground = new SolidColorBrush(Color.FromRgb(174, 190, 213)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) });
+                    feedback.Text = "Runtime pronto. Ainda não há modelos baixados.";
+                }
+                else
+                {
+                    foreach (var model in models)
+                    {
+                        var isLoaded = loaded.Contains(model.Name);
+                        var row = new Border { Background = new SolidColorBrush(Color.FromRgb(16, 25, 44)), BorderBrush = new SolidColorBrush(Color.FromRgb(48, 62, 91)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12), Margin = new Thickness(0, 0, 0, 8) };
+                        var grid = new Grid();
+                        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                        var details = new StackPanel();
+                        details.Children.Add(new TextBlock { Text = model.Name, FontSize = 14, FontWeight = FontWeights.SemiBold });
+                        details.Children.Add(new TextBlock { Text = $"{(model.SizeBytes ?? 0) / 1073741824d:F2} GB no SSD  •  {(isLoaded ? "Carregado na memória" : "Não carregado")}", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), FontSize = 11, Margin = new Thickness(0, 3, 0, 0) });
+                        grid.Children.Add(details);
+
+                        var chatRadio = new RadioButton { Content = "Usar no chat", GroupName = "AurixChatModel", Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 12, 0), IsChecked = string.Equals(selectedModel, model.Name, StringComparison.OrdinalIgnoreCase) };
+                        chatRadio.Checked += (_, _) => SelectChatModel(model.Name);
+                        Grid.SetColumn(chatRadio, 1);
+                        grid.Children.Add(chatRadio);
+
+                        var loadedToggle = new CheckBox { Content = "Carregado", IsChecked = isLoaded, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Marque para preparar o modelo na memória; desmarque para descarregá-lo." };
+                        loadedToggle.Checked += async (_, _) =>
+                        {
+                            loadedToggle.IsEnabled = false;
+                            try { await SetModelLoadedAsync(model.Name, true); feedback.Text = $"{model.Name} carregado na memória."; await ReloadModelsAsync(); }
+                            catch (Exception ex) { loadedToggle.IsChecked = false; feedback.Text = $"Não foi possível carregar {model.Name}: {ex.Message}"; }
+                            finally { loadedToggle.IsEnabled = true; }
+                        };
+                        loadedToggle.Unchecked += async (_, _) =>
+                        {
+                            if (!isLoaded) return;
+                            loadedToggle.IsEnabled = false;
+                            try { await SetModelLoadedAsync(model.Name, false); feedback.Text = $"{model.Name} descarregado da memória. O arquivo continua salvo no SSD."; await ReloadModelsAsync(); }
+                            catch (Exception ex) { loadedToggle.IsChecked = true; feedback.Text = $"Não foi possível descarregar {model.Name}: {ex.Message}"; }
+                            finally { loadedToggle.IsEnabled = true; }
+                        };
+                        Grid.SetColumn(loadedToggle, 2);
+                        grid.Children.Add(loadedToggle);
+                        row.Child = grid;
+                        installedRows.Children.Add(row);
+                    }
+
+                    if (string.IsNullOrWhiteSpace(selectedModel) || !models.Any(x => string.Equals(x.Name, selectedModel, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        var preferred = models.FirstOrDefault(x => string.Equals(x.Name, bestRecommendation.Model, StringComparison.OrdinalIgnoreCase)) ?? models[0];
+                        SelectChatModel(preferred.Name);
+                    }
+                    feedback.Text = $"{models.Count} modelo(s) baixado(s). Escolha qual usar no chat e quais manter carregados.";
+                }
+            }
+            catch (Exception ex)
+            {
+                feedback.Text = $"Não foi possível consultar os modelos: {ex.Message}";
+            }
+            finally { refreshButton.IsEnabled = true; }
+        }
+
         pullButton.Click += async (_, _) =>
         {
             var name = modelInput.Text.Trim();
@@ -709,7 +819,7 @@ public partial class MainWindow : Window
                 feedback.Text = "Identificador inválido. Informe um nome de modelo Ollama, não uma URL ou caminho.";
                 return;
             }
-            if (MessageBox.Show(this, $"Baixar o modelo '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "AURIX — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (MessageBox.Show(this, $"Baixar '{name}' para a pasta portátil no SSD? O download pode ocupar vários GB.", "AURIX — Download de modelo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
                 return;
             if (activeModelPullRunning)
             {
@@ -734,11 +844,10 @@ public partial class MainWindow : Window
             };
             StartModelPull(name, modelPath);
         };
+
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
         await ReloadModelsAsync();
 
-        // Rebuild the view from the app-level download state whenever the user
-        // returns to this page. The transfer itself is not owned by these controls.
         if (activeModelPullRunning)
         {
             modelInput.Text = activeModelPullName;
@@ -752,7 +861,7 @@ public partial class MainWindow : Window
             progressBar.Value = activeModelPullPercent;
             feedback.Text = activeModelPullStatus;
             pullButton.IsEnabled = true;
-            pullButton.Content = "Baixar modelo para o SSD";
+            pullButton.Content = "Baixar modelo selecionado";
         }
     }
 
