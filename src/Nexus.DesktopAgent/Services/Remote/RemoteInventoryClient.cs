@@ -154,13 +154,14 @@ public static class RemoteInventoryClient
                     @{Name='Id';Expression={$_.ProcessId}},
                     @{Name='CPU';Expression={$null}},
                     @{Name='WorkingSet64';Expression={$_.WorkingSetSize}})
-            $recentEvents = @(try {
-                foreach ($logName in @('System', 'Application')) {
+            $recentEvents = @()
+            try {
+                $recentEvents = @(foreach ($logName in @('System', 'Application')) {
                     Get-WinEvent -ComputerName $target -FilterHashtable @{ LogName = $logName; Level = 1,2,3; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 75 -ErrorAction SilentlyContinue |
                         Select-Object @{Name='LogName';Expression={$logName}}, TimeCreated, Id, LevelDisplayName, ProviderName,
                             @{Name='Message';Expression={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min($_.Message.Length, 1800)) } else { '' } }}
-                }
-            } catch { @() })
+                })
+            } catch { $recentEvents = @() }
             [pscustomobject]@{
                 ComputerName = $computer.Name
                 Domain = $computer.Domain
