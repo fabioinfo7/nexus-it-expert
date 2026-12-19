@@ -74,10 +74,10 @@ Consulte docs/ARCHITECTURE.md, docs/SECURITY.md, docs/ROADMAP.md, docs/REPAIR_EN
 
 O chat da AURIX inclui entrada de voz e leitura falada das respostas usando os recursos locais de fala do Windows:
 
-- Reconhecimento contínuo em português brasileiro enquanto o usuário mantém a sessão de voz ativada pelo botão do chat.
+- Reconhecimento contínuo em português brasileiro enquanto o usuário mantém a sessão de microfone ativada pelo botão do chat; a AURIX só encaminha fala após ouvir a palavra-chave “AURIX” (ou “NEXUS”, como alias), mantendo uma janela de conversa de 30 segundos.
 - A fala reconhecida entra no mesmo campo e no mesmo histórico da conversa digitada; anexos e contexto da conversa continuam no mesmo fluxo.
 - Leitura das respostas da IA por voz, com opção para ativar/desativar a leitura.
-- Botão para interromper imediatamente a fala e comando reconhecido “AURIX, pare”.
+- Botão para interromper imediatamente a fala e comando reconhecido “AURIX, pare” ou “NEXUS, pare”.
 - O áudio é processado pelos componentes de fala instalados no Windows; não é enviado a um serviço externo pela camada de voz.
 
-**Requisito:** o Windows precisa ter instalado um reconhecedor de fala pt-BR e um dispositivo de entrada de áudio. A voz é iniciada manualmente pelo usuário; ativação permanente por palavra-chave, seleção avançada de microfone/voz e testes em diferentes versões do Windows permanecem como etapas futuras. A disponibilidade de uma voz pt-BR para síntese depende dos pacotes de voz instalados no Windows.
+**Requisito:** o Windows precisa ter instalado um reconhecedor de fala pt-BR e um dispositivo de entrada de áudio. A sessão de microfone é armada manualmente pelo usuário; ativação automática ao abrir o aplicativo, seleção avançada de microfone/voz e testes em diferentes versões do Windows permanecem como etapas futuras. A disponibilidade de uma voz pt-BR para síntese depende dos pacotes de voz instalados no Windows.
