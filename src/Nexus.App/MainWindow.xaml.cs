@@ -2059,7 +2059,7 @@ public partial class MainWindow : Window
         {
             if (VoiceStatusText is not null) VoiceStatusText.Text = status;
             if (VoiceToggleButton is not null)
-                VoiceToggleButton.Content = voiceSessionActive ? "🎙 Voz ativa" : "🎙 Iniciar voz";
+                VoiceToggleButton.Content = voiceSessionActive ? "🎙 AURIX ativa • desativar" : "🎙 Ativar AURIX";
         }));
         service.AudioLevelChanged += level => Dispatcher.BeginInvoke(new Action(() =>
         {
@@ -2096,7 +2096,7 @@ public partial class MainWindow : Window
             voiceSessionActive = false;
             voiceInteraction?.StopListening();
             voiceInteraction?.StopSpeaking();
-            VoiceToggleButton.Content = "🎙 Iniciar voz";
+            VoiceToggleButton.Content = "🎙 Ativar AURIX";
             VoiceStatusText.Text = "Voz desligada.";
             VoiceInputLevelBar.Value = 0;
             VoiceInputLevelText.Text = "SEM SINAL";
@@ -2119,7 +2119,8 @@ public partial class MainWindow : Window
                 await GetVoiceInteractionService().PrepareModelAsync(modelPath);
 
             await GetVoiceInteractionService().StartListeningAsync(modelPath);
-            VoiceToggleButton.Content = "🎙 Voz ativa";
+            GetVoiceInteractionService().ActivateForCommand();
+            VoiceToggleButton.Content = "🎙 AURIX ativa • desativar";
             VoiceStatusText.Text = $"Microfone ativo • {VoiceInteractionService.GetInputDevices().FirstOrDefault() ?? "dispositivo padrão"} • diga AURIX para iniciar.";
         }
         catch (Exception ex)
