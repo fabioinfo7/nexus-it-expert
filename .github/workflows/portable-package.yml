@@ -73,6 +73,13 @@ jobs:
             $info = Get-Item -LiteralPath $path
             Write-Host "$file | $($info.Length) bytes | SHA256 $((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash)"
           }
+          foreach ($pattern in @("NAudio*.dll", "Whisper*.dll")) {
+            $matches = @(Get-ChildItem -LiteralPath $package -File -Filter $pattern)
+            if ($matches.Count -eq 0) { throw "Dependência obrigatória ausente: $pattern" }
+            $matches | ForEach-Object { Write-Host "$($_.Name) | $($_.Length) bytes" }
+          }
+          $nativeRuntime = Join-Path $package "runtimes"
+          if (-not (Test-Path -LiteralPath $nativeRuntime -PathType Container)) { throw "Runtime nativo do Whisper ausente." }
 
       - name: Upload AURIX application update
         uses: actions/upload-artifact@v4
@@ -83,6 +90,9 @@ jobs:
             artifacts/AURIX-Portable/AURIX.dll
             artifacts/AURIX-Portable/AURIXAgent.dll
             artifacts/AURIX-Portable/System.Speech.dll
+            artifacts/AURIX-Portable/NAudio*.dll
+            artifacts/AURIX-Portable/Whisper*.dll
+            artifacts/AURIX-Portable/runtimes/
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
