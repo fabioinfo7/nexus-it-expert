@@ -63,8 +63,8 @@ public sealed class VoiceInteractionService : IDisposable
         var text = e.Result?.Text?.Trim();
         if (string.IsNullOrWhiteSpace(text) || e.Result.Confidence < 0.48) return;
 
-        var normalized = Regex.Replace(RemoveDiacritics(text).ToLowerInvariant(), @"[^\\w\\s]", " ");
-        normalized = Regex.Replace(normalized, @"\\s+", " ").Trim();
+        var normalized = Regex.Replace(RemoveDiacritics(text).ToLowerInvariant(), @"[^\w\s]", " ");
+        normalized = Regex.Replace(normalized, @"\s+", " ").Trim();
         if (normalized.Contains("aurix pare") || normalized.Contains("aurix parar") ||
             normalized.Contains("aurix interrompa") || normalized.Contains("aurix silencio") ||
             normalized.Contains("nexus pare") || normalized.Contains("nexus parar"))
