@@ -8,7 +8,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>AURIX</AssemblyName>
     <RootNamespace>Nexus.App</RootNamespace>
-    <Product>AURIX AI</Product>\n    <AssemblyTitle>AURIX AI — IT Support Platform</AssemblyTitle>\n    <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
+    <Product>AURIX AI</Product>
+    <AssemblyTitle>AURIX AI — IT Support Platform</AssemblyTitle>
+    <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
     <Version>1.32.0</Version>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
