@@ -19,6 +19,22 @@ public sealed class RemoteInventoryClientTests
         Assert.Contains("ConnectionMethod", script);
     }
 
+
+    [Fact]
+    public void BuildReadOnlyScript_UsesValidatedNegotiateDirectlyWhenExplicitCredentialsAreProvided()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
+        var credentialBranch = script.IndexOf("if ($credential) {", StringComparison.Ordinal);
+        var fallbackBranch = script.IndexOf("else {", credentialBranch, StringComparison.Ordinal);
+        var httpsFallback = script.IndexOf("UseSSL = $true", StringComparison.Ordinal);
+        Assert.True(credentialBranch >= 0);
+        Assert.True(fallbackBranch > credentialBranch);
+        Assert.True(httpsFallback > fallbackBranch);
+        Assert.Contains("Authentication = 'Negotiate'", script);
+        Assert.Contains("Credential = $credential", script);
+        Assert.Contains("Falha na autenticação/execução WinRM HTTP com as credenciais informadas.", script);
+    }
+
     [Fact]
     public void BuildReadOnlyScript_EnumeratesInstalledSoftwareBeforeSorting()
     {
@@ -64,7 +80,7 @@ public sealed class RemoteInventoryClientTests
     public void BuildReadOnlyScript_UsesAlternateCredentialsOnlyThroughStandardInput()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example", useAlternateCredential: true);
-        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("-Credential $credential", script); Assert.Contains("ConvertTo-SecureString", script);
+        Assert.Contains("[Console]::In.ReadLine()", script); Assert.Contains("Credential = $credential", script); Assert.Contains("ConvertTo-SecureString", script);
     }
 
     [Fact]
@@ -73,7 +89,7 @@ public sealed class RemoteInventoryClientTests
         var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example");
         Assert.Contains("if ($false)", script);
         Assert.Contains("Invoke-Command @invoke", script);
-        Assert.Contains("if ($credential) { $invoke.Credential = $credential }", script);
+        Assert.Contains("if ($credential) {", script);
         Assert.Contains("if ($false)", script);
     }
 
