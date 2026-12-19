@@ -93,83 +93,100 @@ public static class RemoteInventoryClient
 
     public static string BuildReadOnlyScript(string host, bool useAlternateCredential = false)
     {
-        var safeHost = RemoteEndpointProbe.NormalizeAndValidateTarget(host).Replace("'", "''");
-        var script = """
-            $ErrorActionPreference = 'Stop'
-            $ProgressPreference = 'SilentlyContinue'
-            $target = '__NEXUS_TARGET__'
-            $session = $null
-            $credential = $null
-            $securePassword = $null
-            try {
-                if (__NEXUS_USE_CREDENTIAL__) {
-                    $encodedUser = [Console]::In.ReadLine(); $encodedPassword = [Console]::In.ReadLine()
-                    if ([string]::IsNullOrWhiteSpace($encodedUser) -or [string]::IsNullOrWhiteSpace($encodedPassword)) { throw 'Credenciais alternativas não foram recebidas.' }
-                    $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedUser))
-                    $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPassword))
-                    $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
-                    $credential = [PSCredential]::new($user, $securePassword)
-                    $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
+        const string winRmQuery = """
+            $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+            $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+            $processors = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
+            $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction Stop | Select-Object DeviceID, VolumeName, Size, FreeSpace)
+            $network = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" -ErrorAction Stop | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder)
+            $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
+            $processes = @(Get-Process -ErrorAction Stop | Sort-Object WorkingSet64 -Descending | Select-Object -First 50 ProcessName, Id, CPU, WorkingSet64)
+            $recentEvents = @(foreach ($logName in @('System', 'Application')) {
+                Get-WinEvent -FilterHashtable @{ LogName = $logName; Level = 1,2,3; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 75 -ErrorAction SilentlyContinue |
+                    Select-Object @{Name='LogName';Expression={$logName}}, TimeCreated, Id, LevelDisplayName, ProviderName,
+                        @{Name='Message';Expression={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min($_.Message.Length, 1800)) } else { '' } }}
+            })
+            $uninstallPaths = @(
+                'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
+            )
+            $software = @(foreach ($path in $uninstallPaths) {
+                Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
+                    Where-Object { $_.DisplayName } |
+                    Select-Object @{Name='Name';Expression={$_.DisplayName}}, DisplayVersion, Publisher
+            } | Sort-Object Name -Unique | Select-Object -First 300)
+            [pscustomobject]@{
+                ComputerName = $env:COMPUTERNAME
+                Domain = $computer.Domain
+                PartOfDomain = $computer.PartOfDomain
+                Manufacturer = $computer.Manufacturer
+                Model = $computer.Model
+                UserName = $computer.UserName
+                OperatingSystem = [pscustomobject]@{
+                    Caption = $os.Caption
+                    Version = $os.Version
+                    BuildNumber = $os.BuildNumber
+                    Architecture = $os.OSArchitecture
+                    LastBootUpTime = $os.LastBootUpTime
                 }
-                if ($credential) { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop }
-                else { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop }
-                $data = Invoke-Command -Session $session -ErrorAction Stop -ScriptBlock {
-                    $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
-                    $computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
-                    $processors = @(Get-CimInstance -ClassName Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
-                    $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID, VolumeName, Size, FreeSpace)
-                    $network = @(Get-CimInstance -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder)
-                    $services = @(Get-CimInstance -ClassName Win32_Service | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
-                    $processes = @(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 50 ProcessName, Id, CPU, WorkingSet64)
-                    $recentEvents = @(foreach ($logName in @('System', 'Application')) {
-                        Get-WinEvent -FilterHashtable @{ LogName = $logName; Level = 1,2,3; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 75 -ErrorAction SilentlyContinue |
-                            Select-Object @{Name='LogName';Expression={$logName}}, TimeCreated, Id, LevelDisplayName, ProviderName,
-                                @{Name='Message';Expression={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min($_.Message.Length, 1800)) } else { '' } }}
-                    })
-                    $uninstallPaths = @(
-                        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
-                        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
-                        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*'
-                    )
-                    $software = @(foreach ($path in $uninstallPaths) {
-                        Get-ItemProperty -Path $path -ErrorAction SilentlyContinue |
-                            Where-Object { $_.DisplayName } |
-                            Select-Object @{Name='Name';Expression={$_.DisplayName}}, DisplayVersion, Publisher
-                    } | Sort-Object Name -Unique | Select-Object -First 300)
-                    [pscustomobject]@{
-                        ComputerName = $env:COMPUTERNAME
-                        Domain = $computer.Domain
-                        PartOfDomain = $computer.PartOfDomain
-                        Manufacturer = $computer.Manufacturer
-                        Model = $computer.Model
-                        UserName = $computer.UserName
-                        OperatingSystem = [pscustomobject]@{
-                            Caption = $os.Caption
-                            Version = $os.Version
-                            BuildNumber = $os.BuildNumber
-                            Architecture = $os.OSArchitecture
-                            LastBootUpTime = $os.LastBootUpTime
-                        }
-                        TotalPhysicalMemoryBytes = $computer.TotalPhysicalMemory
-                        Processors = $processors
-                        LogicalDisks = $disks
-                        NetworkAdapters = $network
-                        Services = $services
-                        Processes = $processes
-                        RecentEvents = $recentEvents
-                        InstalledPrograms = $software
-                    }
-                }
-                $data | ConvertTo-Json -Depth 7 -Compress
-            }
-            finally {
-                if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
-                if ($securePassword) { $securePassword.Dispose() }
-                $credential = $null; $securePassword = $null
+                TotalPhysicalMemoryBytes = $computer.TotalPhysicalMemory
+                Processors = $processors
+                LogicalDisks = $disks
+                NetworkAdapters = $network
+                Services = $services
+                Processes = $processes
+                RecentEvents = $recentEvents
+                InstalledPrograms = $software
             }
             """;
-        return script.Replace("__NEXUS_TARGET__", safeHost, StringComparison.Ordinal)
-            .Replace("__NEXUS_USE_CREDENTIAL__", useAlternateCredential ? "$true" : "$false", StringComparison.Ordinal);
+
+        const string dcomQuery = """
+            $os = Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem -ErrorAction Stop
+            $computer = Get-CimInstance -CimSession $cimSession -ClassName Win32_ComputerSystem -ErrorAction Stop
+            $processors = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_Processor -ErrorAction Stop | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors)
+            $disks = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_LogicalDisk -Filter "DriveType=3" -ErrorAction Stop | Select-Object DeviceID, VolumeName, Size, FreeSpace)
+            $network = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled=True" -ErrorAction Stop | Select-Object Description, MACAddress, IPAddress, IPSubnet, DefaultIPGateway, DNSServerSearchOrder)
+            $services = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_Service -ErrorAction Stop | Where-Object { $_.StartMode -eq 'Auto' -or $_.State -ne 'Running' } | Select-Object -First 150 Name, DisplayName, State, StartMode)
+            $processes = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_Process -ErrorAction Stop |
+                Sort-Object WorkingSetSize -Descending | Select-Object -First 50
+                    @{Name='ProcessName';Expression={$_.Name}},
+                    @{Name='Id';Expression={$_.ProcessId}},
+                    @{Name='CPU';Expression={$null}},
+                    @{Name='WorkingSet64';Expression={$_.WorkingSetSize}})
+            $recentEvents = @(try {
+                foreach ($logName in @('System', 'Application')) {
+                    Get-WinEvent -ComputerName $target -FilterHashtable @{ LogName = $logName; Level = 1,2,3; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 75 -ErrorAction SilentlyContinue |
+                        Select-Object @{Name='LogName';Expression={$logName}}, TimeCreated, Id, LevelDisplayName, ProviderName,
+                            @{Name='Message';Expression={ if ($_.Message) { $_.Message.Substring(0, [Math]::Min($_.Message.Length, 1800)) } else { '' } }}
+                }
+            } catch { @() })
+            [pscustomobject]@{
+                ComputerName = $computer.Name
+                Domain = $computer.Domain
+                PartOfDomain = $computer.PartOfDomain
+                Manufacturer = $computer.Manufacturer
+                Model = $computer.Model
+                UserName = $computer.UserName
+                OperatingSystem = [pscustomobject]@{
+                    Caption = $os.Caption
+                    Version = $os.Version
+                    BuildNumber = $os.BuildNumber
+                    Architecture = $os.OSArchitecture
+                    LastBootUpTime = $os.LastBootUpTime
+                }
+                TotalPhysicalMemoryBytes = $computer.TotalPhysicalMemory
+                Processors = $processors
+                LogicalDisks = $disks
+                NetworkAdapters = $network
+                Services = $services
+                Processes = $processes
+                RecentEvents = $recentEvents
+                InstalledPrograms = @()
+            }
+            """;
+
+        return RemotePowerShellTransport.BuildReadOnlyScript(host, useAlternateCredential, winRmQuery, dcomQuery, 8);
     }
 
     private static async Task<string> ReadBoundedAsync(
