@@ -19,9 +19,9 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly ComboBox compareWith = new();
     private readonly StackPanel details = new();
     private readonly TextBlock feedback = new();
-    private readonly TextBox search = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(8), Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#25334B") };
-    private readonly ComboBox statusFilter = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(6), Background = B("#0D1728"), Foreground = Brushes.White };
-    private readonly TextBlock assetSummary = new() { Foreground = B("#C5D5E8"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBox search = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(11), Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#34436D") };
+    private readonly ComboBox statusFilter = new() { MinWidth = 150, Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(6), Background = B("#0C1429"), Foreground = Brushes.White };
+    private readonly TextBlock assetSummary = new() { Foreground = B("#D4DDF1"), Margin = new Thickness(0, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
     private readonly Button check = new() { Content = "Verificar selecionado" };
     private readonly Button collect = new() { Content = "Coletar inventário" };
     private readonly Button detailsRemote = new() { Content = "Detalhar serviços/processos" };
@@ -34,27 +34,27 @@ public sealed class RemoteComputerCenterWindow : Window
 
     public RemoteComputerCenterWindow()
     {
-        Title = "NEXUS • Central de computadores"; Width = 1120; Height = 740; MinWidth = 900; MinHeight = 600;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = B("#0B1020");
+        Title = "AURIX AI • Central de computadores"; Width = 1240; Height = 820; MinWidth = 980; MinHeight = 640;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = B("#080D1B");
         Build(); Reload();
     }
 
     private void Build()
     {
-        var root = new Grid { Margin = new Thickness(22) };
+        var root = new Grid { Margin = new Thickness(28) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
-        heading.Children.Add(new TextBlock { Text = "CENTRAL DE COMPUTADORES", Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold });
-        heading.Children.Add(new TextBlock { Text = "Estações sob acompanhamento", FontSize = 25, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 4) });
-        heading.Children.Add(new TextBlock { Text = "Cadastro, conectividade, inventário e histórico por estação.", Foreground = B("#91A0B8") });
+        var heading = new StackPanel { Margin = new Thickness(0, 0, 0, 24) };
+        heading.Children.Add(new TextBlock { Text = "CENTRAL DE COMPUTADORES", Foreground = B("#72EEFF"), FontSize = 10, FontWeight = FontWeights.Bold });
+        heading.Children.Add(new TextBlock { Text = "Estações sob acompanhamento", FontSize = 28, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 4) });
+        heading.Children.Add(new TextBlock { Text = "Cadastro, conectividade, inventário e histórico por estação.", Foreground = B("#AEBBD5") });
         root.Children.Add(heading);
 
         var body = new Grid(); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(.9, GridUnitType.Star) }); body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
         Grid.SetRow(body, 1); root.Children.Add(body);
-        var left = new Border { Background = B("#121A2B"), BorderBrush = B("#25334B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14), Margin = new Thickness(0, 0, 12, 0) };
-        var leftPanel = new DockPanel(); var add = new Button { Content = "＋ Cadastrar computador", Padding = new Thickness(12, 9, 12, 9), Background = B("#168EB7"), Foreground = Brushes.White, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10) };
+        var left = new Border { Background = B("#111A32"), BorderBrush = B("#34436D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(18), Margin = new Thickness(0, 0, 12, 0) };
+        var leftPanel = new DockPanel(); var add = new Button { Content = "＋ Cadastrar computador", Padding = new Thickness(12, 9, 12, 9), Background = B("#6558D7"), Foreground = Brushes.White, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10) };
         add.Click += AddComputer; DockPanel.SetDock(add, Dock.Top); leftPanel.Children.Add(add);
         var filters = new StackPanel();
         search.ToolTip = "Pesquisar por nome de exibição ou endereço";
@@ -70,12 +70,12 @@ public sealed class RemoteComputerCenterWindow : Window
         assetSummary.FontSize = 11;
         filters.Children.Add(assetSummary);
         DockPanel.SetDock(filters, Dock.Top); leftPanel.Children.Add(filters);
-        var label = new TextBlock { Text = "ESTAÇÕES CADASTRADAS", Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 8) };
+        var label = new TextBlock { Text = "ESTAÇÕES CADASTRADAS", Foreground = B("#72EEFF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 8) };
         DockPanel.SetDock(label, Dock.Top); leftPanel.Children.Add(label);
-        computers.Background = B("#0D1728"); computers.Foreground = Brushes.White; computers.BorderBrush = B("#25334B"); computers.SelectionChanged += (_, _) => ShowDetails();
+        computers.Background = B("#0C1429"); computers.Foreground = Brushes.White; computers.BorderBrush = B("#34436D"); computers.SelectionChanged += (_, _) => ShowDetails();
         leftPanel.Children.Add(computers); left.Child = leftPanel; body.Children.Add(left);
 
-        var right = new Border { Background = B("#121A2B"), BorderBrush = B("#25334B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(18) };
+        var right = new Border { Background = B("#111A32"), BorderBrush = B("#34436D"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(22) };
         var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto }; var panel = new StackPanel();
         var actions = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         StyleAction(check); check.Click += async (_, _) => await CheckSelectedAsync();
@@ -86,24 +86,24 @@ public sealed class RemoteComputerCenterWindow : Window
         StyleAction(exportHtml); exportHtml.Click += (_, _) => ExportSelected("html");
         StyleAction(exportJson); exportJson.Click += (_, _) => ExportSelected("json");
         actions.Children.Add(check); actions.Children.Add(all); actions.Children.Add(collect); actions.Children.Add(detailsRemote); actions.Children.Add(exportHtml); actions.Children.Add(exportJson); actions.Children.Add(remove); panel.Children.Add(actions);
-        feedback.Text = "Selecione uma estação para ver detalhes."; feedback.Foreground = B("#91A0B8"); feedback.TextWrapping = TextWrapping.Wrap; feedback.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(feedback);
+        feedback.Text = "Selecione uma estação para ver detalhes."; feedback.Foreground = B("#AEBBD5"); feedback.TextWrapping = TextWrapping.Wrap; feedback.Margin = new Thickness(0, 0, 0, 12); panel.Children.Add(feedback);
         panel.Children.Add(Section("DETALHES DA ESTAÇÃO")); panel.Children.Add(details);
         panel.Children.Add(Section("HISTÓRICO DE INVENTÁRIOS"));
-        snapshots.Background = B("#0D1728"); snapshots.Foreground = Brushes.White; snapshots.BorderBrush = B("#25334B"); snapshots.MaxHeight = 160;
+        snapshots.Background = B("#0C1429"); snapshots.Foreground = Brushes.White; snapshots.BorderBrush = B("#34436D"); snapshots.MaxHeight = 160;
         snapshots.SelectionChanged += (_, _) => { exportHtml.IsEnabled = snapshots.SelectedItem is ListBoxItem; exportJson.IsEnabled = snapshots.SelectedItem is ListBoxItem; };
         panel.Children.Add(snapshots);
         var compareRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-        compareWith.MinWidth = 190; compareWith.Background = B("#0D1728"); compareWith.Foreground = Brushes.White; compareWith.BorderBrush = B("#25334B");
+        compareWith.MinWidth = 190; compareWith.Background = B("#0C1429"); compareWith.Foreground = Brushes.White; compareWith.BorderBrush = B("#34436D");
         StyleAction(compare); compare.Click += (_, _) => CompareSnapshot();
         DockPanel.SetDock(compare, Dock.Right); compareRow.Children.Add(compare); compareRow.Children.Add(compareWith); panel.Children.Add(compareRow);
         exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
         scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
-        var foot = new TextBlock { Text = "Aceita hostname ou IP. Para IP, WinRM HTTPS/5986, certificado válido para o IP e TrustedHosts (NTLM) podem ser necessários. ONLINE indica somente que a porta respondeu; não comprova autenticação ou inventário.", Foreground = B("#8192AA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
+        var foot = new TextBlock { Text = "Aceita hostname ou IP. Para IP, WinRM HTTPS/5986, certificado válido para o IP e TrustedHosts (NTLM) podem ser necessários. ONLINE indica somente que a porta respondeu; não comprova autenticação ou inventário.", Foreground = B("#8999BA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
         Grid.SetRow(foot, 2); root.Children.Add(foot); Content = root;
     }
 
-    private void StyleAction(Button b) { b.Margin = new Thickness(0, 0, 8, 8); b.Padding = new Thickness(11, 8, 11, 8); b.Background = B("#1B2940"); b.Foreground = Brushes.White; b.BorderBrush = B("#2B405D"); }
-    private static TextBlock Section(string text) => new() { Text = text, Foreground = B("#66CFEF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) };
+    private void StyleAction(Button b) { b.Margin = new Thickness(0, 0, 8, 8); b.Padding = new Thickness(11, 8, 11, 8); b.Background = B("#1B2940"); b.Foreground = Brushes.White; b.BorderBrush = B("#3B4B76"); }
+    private static TextBlock Section(string text) => new() { Text = text, Foreground = B("#72EEFF"), FontSize = 10, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) };
 
     private void Reload(string? target = null)
     {
@@ -134,11 +134,11 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private void AddComputer(object sender, RoutedEventArgs e)
     {
-        var w = new Window { Title = "Cadastrar estação", Owner = this, Width = 480, Height = 270, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#121A2B") };
+        var w = new Window { Title = "Cadastrar estação", Owner = this, Width = 480, Height = 270, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
         var p = new StackPanel { Margin = new Thickness(20) }; p.Children.Add(new TextBlock { Text = "Nome DNS/NetBIOS ou endereço IP", Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 8) });
-        var input = new TextBox { Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#2B405D"), Padding = new Thickness(10) }; p.Children.Add(input);
-        p.Children.Add(new TextBlock { Text = "Para IP: WinRM HTTPS na porta 5986, certificado confiável com o IP no SAN e TrustedHosts quando exigido pelo NTLM. Em cada consulta você poderá usar a conta atual do Windows ou informar credenciais alternativas. A senha é usada apenas naquela consulta e não é salva.", Foreground = B("#91A0B8"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
-        var save = new Button { Content = "Cadastrar", Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12, 8, 12, 8), Background = B("#168EB7"), Foreground = Brushes.White };
+        var input = new TextBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(10) }; p.Children.Add(input);
+        p.Children.Add(new TextBlock { Text = "Para IP: WinRM HTTPS na porta 5986, certificado confiável com o IP no SAN e TrustedHosts quando exigido pelo NTLM. Em cada consulta você poderá usar a conta atual do Windows ou informar credenciais alternativas. A senha é usada apenas naquela consulta e não é salva.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
+        var save = new Button { Content = "Cadastrar", Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12, 8, 12, 8), Background = B("#6558D7"), Foreground = Brushes.White };
         save.Click += (_, _) => { try { registry.Register(input.Text); w.DialogResult = true; w.Close(); } catch (Exception ex) { MessageBox.Show(w, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
         p.Children.Add(save); w.Content = p; if (w.ShowDialog() == true) Reload(input.Text.Trim().TrimEnd('.'));
     }
@@ -146,8 +146,8 @@ public sealed class RemoteComputerCenterWindow : Window
     private async Task CheckSelectedAsync()
     {
         if (Target is not string t) return; check.IsEnabled = false; feedback.Text = $"Verificando {t}…";
-        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#4DD3A4" : "#F5B85A"); }
-        catch (Exception ex) { statuses.Save(t, false, ex.Message); Reload(t); feedback.Text = ex.Message; feedback.Foreground = B("#F5B85A"); } finally { check.IsEnabled = true; }
+        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#51E6B4" : "#FFC56E"); }
+        catch (Exception ex) { statuses.Save(t, false, ex.Message); Reload(t); feedback.Text = ex.Message; feedback.Foreground = B("#FFC56E"); } finally { check.IsEnabled = true; }
     }
 
     private async Task CheckAllAsync()
@@ -172,7 +172,7 @@ public sealed class RemoteComputerCenterWindow : Window
                 remoteAudit.Record(t, "remote_inventory_read", true, services, processes);
                 var path = history.Save(result);
                 feedback.Text = $"Inventário concluído e auditado • {services} serviços • {processes} processos • salvo em {System.IO.Path.GetFileName(path)}";
-                feedback.Foreground = B("#4DD3A4"); Reload(t); ShowDetails();
+                feedback.Foreground = B("#51E6B4"); Reload(t); ShowDetails();
             }
             catch (Exception ex)
             {
@@ -183,7 +183,7 @@ public sealed class RemoteComputerCenterWindow : Window
                     feedback.Text = $"Falha no inventário remoto: {ex.Message} • tentativa registrada na auditoria.";
                 }
                 catch (Exception auditError) { feedback.Text = $"Falha no inventário e na auditoria: {auditError.GetType().Name}."; }
-                feedback.Foreground = B("#F5B85A");
+                feedback.Foreground = B("#FFC56E");
             }
             finally { collect.IsEnabled = true; }
         }
@@ -204,7 +204,7 @@ public sealed class RemoteComputerCenterWindow : Window
             var window = new RemoteSystemDetailsWindow(t, result) { Owner = this };
             window.ShowDialog();
             feedback.Text = $"Consulta concluída e auditada para {t}. Nenhuma alteração foi realizada.";
-            feedback.Foreground = B("#4DD3A4");
+            feedback.Foreground = B("#51E6B4");
         }
         catch (Exception ex)
         {
@@ -217,11 +217,11 @@ public sealed class RemoteComputerCenterWindow : Window
             catch (Exception auditError)
             {
                 feedback.Text = $"Falha na consulta e na gravação da auditoria: {auditError.GetType().Name}.";
-                feedback.Foreground = B("#F5B85A");
+                feedback.Foreground = B("#FFC56E");
                 return;
             }
             feedback.Text = $"Falha na consulta detalhada: {ex.Message}";
-            feedback.Foreground = B("#F5B85A");
+            feedback.Foreground = B("#FFC56E");
         }
         finally { detailsRemote.IsEnabled = true; }
         }
@@ -233,20 +233,20 @@ public sealed class RemoteComputerCenterWindow : Window
     private bool TryPromptRemoteCredential(out RemoteConnectionCredential? credential)
     {
         RemoteConnectionCredential? selected = null;
-        var dialog = new Window { Title = "Autenticação remota • NEXUS", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#121A2B") };
+        var dialog = new Window { Title = "Autenticação remota • NEXUS", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
         var panel = new StackPanel { Margin = new Thickness(22) };
         panel.Children.Add(new TextBlock { Text = "Como deseja autenticar neste computador?", Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
         var current = new CheckBox { Content = "Usar a conta do Windows atual", IsChecked = true, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) }; panel.Children.Add(current);
-        panel.Children.Add(new TextBlock { Text = "Usuário (DOMÍNIO\\usuário ou usuário@domínio)", Foreground = B("#C5D5E8"), Margin = new Thickness(0, 0, 0, 5) });
-        var username = new TextBox { Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#2B405D"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(username);
-        panel.Children.Add(new TextBlock { Text = "Senha", Foreground = B("#C5D5E8"), Margin = new Thickness(0, 12, 0, 5) });
-        var password = new PasswordBox { Background = B("#0D1728"), Foreground = Brushes.White, BorderBrush = B("#2B405D"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(password);
-        panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A conexão exige WinRM HTTPS e certificado validado.", Foreground = B("#91A0B8"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = "Usuário (DOMÍNIO\\usuário ou usuário@domínio)", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 0, 0, 5) });
+        var username = new TextBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(username);
+        panel.Children.Add(new TextBlock { Text = "Senha", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 12, 0, 5) });
+        var password = new PasswordBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(password);
+        panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A conexão exige WinRM HTTPS e certificado validado.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
         current.Checked += (_, _) => { username.IsEnabled = false; password.IsEnabled = false; };
         current.Unchecked += (_, _) => { username.IsEnabled = true; password.IsEnabled = true; };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
         var cancel = new Button { Content = "Cancelar", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 8, 0) }; cancel.Click += (_, _) => dialog.DialogResult = false;
-        var proceed = new Button { Content = "Continuar", Padding = new Thickness(14, 8, 14, 8), Background = B("#168EB7"), Foreground = Brushes.White };
+        var proceed = new Button { Content = "Continuar", Padding = new Thickness(14, 8, 14, 8), Background = B("#6558D7"), Foreground = Brushes.White };
         proceed.Click += (_, _) =>
         {
             if (current.IsChecked != true)
@@ -330,7 +330,7 @@ public sealed class RemoteComputerCenterWindow : Window
         var earlier = first.CollectedAt < second.CollectedAt ? first : second;
         var later = first.CollectedAt < second.CollectedAt ? second : first;
         feedback.Text = RemoteInventoryHistoryStore.BuildComparison(earlier, later);
-        feedback.Foreground = B("#C5D5E8");
+        feedback.Foreground = B("#D4DDF1");
     }
 
     private void ExportSelected(string format)
@@ -349,12 +349,12 @@ public sealed class RemoteComputerCenterWindow : Window
         {
             var path = RemoteInventoryReportExporter.Export(selected, dialog.FileName, format);
             feedback.Text = $"Relatório exportado: {path}";
-            feedback.Foreground = B("#4DD3A4");
+            feedback.Foreground = B("#51E6B4");
         }
         catch (Exception ex)
         {
             feedback.Text = $"Falha ao exportar: {ex.Message}";
-            feedback.Foreground = B("#F5B85A");
+            feedback.Foreground = B("#FFC56E");
         }
     }
 
@@ -367,7 +367,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private void AddDetail(string label, string value)
     {
         var row = new Grid { Margin = new Thickness(0, 4, 0, 4) }; row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(145) }); row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.Children.Add(new TextBlock { Text = label, Foreground = B("#91A0B8"), FontSize = 12 });
+        row.Children.Add(new TextBlock { Text = label, Foreground = B("#AEBBD5"), FontSize = 12 });
         var valueText = new TextBlock { Text = value, Foreground = Brushes.White, FontSize = 12, TextWrapping = TextWrapping.Wrap }; Grid.SetColumn(valueText, 1); row.Children.Add(valueText); details.Children.Add(row);
     }
 
@@ -386,10 +386,10 @@ public partial class MainWindow
 
 public sealed class RemoteSystemDetailsWindow : Window
 {
-    private static readonly SolidColorBrush Surface = Brush("#0D1728");
-    private static readonly SolidColorBrush Border = Brush("#25334B");
-    private static readonly SolidColorBrush Muted = Brush("#91A0B8");
-    private static readonly SolidColorBrush Accent = Brush("#66CFEF");
+    private static readonly SolidColorBrush Surface = Brush("#0C1429");
+    private static readonly SolidColorBrush Border = Brush("#34436D");
+    private static readonly SolidColorBrush Muted = Brush("#AEBBD5");
+    private static readonly SolidColorBrush Accent = Brush("#72EEFF");
     private static readonly SolidColorBrush ForegroundText = Brush("#D5E2F2");
 
     private readonly List<RemoteServiceRow> allServices;
@@ -407,7 +407,7 @@ public sealed class RemoteSystemDetailsWindow : Window
         Title = $"NEXUS • Serviços e processos • {target}";
         Width = 1180; Height = 780; MinWidth = 850; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = Brush("#0B1020");
+        Background = Brush("#080D1B");
 
         allServices = result.Services.EnumerateArray().Select(RemoteServiceRow.From).ToList();
         allProcesses = result.Processes.EnumerateArray().Select(RemoteProcessRow.From).ToList();
@@ -441,7 +441,7 @@ public sealed class RemoteSystemDetailsWindow : Window
         DockPanel.SetDock(footer, Dock.Bottom);
         root.Children.Add(footer);
 
-        var tabs = new TabControl { Background = Brush("#121A2B"), BorderBrush = Border };
+        var tabs = new TabControl { Background = Brush("#111A32"), BorderBrush = Border };
         tabs.Items.Add(BuildServicesTab());
         tabs.Items.Add(BuildProcessesTab());
         root.Children.Add(tabs);

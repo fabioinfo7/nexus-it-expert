@@ -375,6 +375,24 @@ public partial class MainWindow : Window
     {
         if (sender is not Button button || button.Tag is not string page) return;
         currentPage = page;
+        void RefreshNavigation(DependencyObject parent)
+        {
+            if (parent is not Visual) return;
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, index);
+                if (child is Button nav && nav.Tag is string navPage)
+                {
+                    var active = string.Equals(navPage, page, StringComparison.OrdinalIgnoreCase);
+                    nav.Background = active ? new SolidColorBrush(Color.FromRgb(26, 38, 76)) : Brushes.Transparent;
+                    nav.Foreground = active ? new SolidColorBrush(Color.FromRgb(132, 245, 255)) : new SolidColorBrush(Color.FromRgb(185, 197, 221));
+                    nav.BorderBrush = active ? new SolidColorBrush(Color.FromRgb(72, 103, 220)) : Brushes.Transparent;
+                    nav.BorderThickness = active ? new Thickness(1) : new Thickness(0);
+                }
+                RefreshNavigation(child);
+            }
+        }
+        RefreshNavigation(this);
         DashboardPage.Visibility = page == "dashboard" ? Visibility.Visible : Visibility.Collapsed;
         ChatPage.Visibility = page == "chat" ? Visibility.Visible : Visibility.Collapsed;
         PlaceholderPage.Visibility = page is "diagnostics" or "repairs" or "history" or "reports" or "security" or "remote" or "ai-models" ? Visibility.Visible : Visibility.Collapsed;
@@ -1314,20 +1332,42 @@ public partial class MainWindow : Window
 
     private void AddInfo(string title, string description)
     {
+        var content = new StackPanel { Margin = new Thickness(15, 1, 2, 1) };
+        content.Children.Add(new TextBlock
+        {
+            Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(241, 246, 255)),
+            TextWrapping = TextWrapping.Wrap
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = description, FontSize = 12.5, LineHeight = 20,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = new SolidColorBrush(Color.FromRgb(174, 189, 214)),
+            Margin = new Thickness(0, 8, 0, 0)
+        });
+        var accent = new Border
+        {
+            Width = 3, CornerRadius = new CornerRadius(2),
+            Background = new LinearGradientBrush(Color.FromRgb(62, 235, 255), Color.FromRgb(133, 111, 255), 90)
+        };
+        var layout = new Grid();
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        layout.Children.Add(accent);
+        Grid.SetColumn(content, 1);
+        layout.Children.Add(content);
         PlaceholderContent.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromRgb(18, 29, 47)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(39, 54, 76)),
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(16), Margin = new Thickness(0, 8, 0, 8),
-            Child = new StackPanel
+            Background = new LinearGradientBrush(Color.FromRgb(18, 27, 51), Color.FromRgb(15, 23, 43), 0),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(48, 61, 98)),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15),
+            Padding = new Thickness(19, 17, 21, 18), Margin = new Thickness(0, 0, 0, 14),
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
-                Children =
-                {
-                    new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White },
-                    new TextBlock { Text = description, TextWrapping = TextWrapping.Wrap, Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), Margin = new Thickness(0, 6, 0, 0) }
-                }
-            }
+                Color = Color.FromRgb(20, 35, 75), BlurRadius = 16, ShadowDepth = 2, Opacity = .18
+            },
+            Child = layout
         });
     }
 

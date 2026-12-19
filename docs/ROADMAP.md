@@ -41,3 +41,12 @@
 - [x] Marca vetorial AURIX integrada à interface WPF, com traço geométrico A e acento ciano/violeta.
 - [x] Tema escuro premium com paleta neon ciano/violeta, gradientes, brilho sutil em hover e hierarquia visual atualizada.
 - [ ] Validar compilação, testes e pacote portátil no CI.
+
+
+## Experiência visual premium — 1.33
+- [x] Nova estrutura de cabeçalho e área de conteúdo nas páginas internas, com separação visual e rolagem independente.
+- [x] Cartões informativos com acento vetorial, tipografia e espaçamento aprimorados.
+- [x] Navegação com estado ativo visível e feedback visual consistente.
+- [x] Estilos globais para controles, tabelas, abas, listas, filtros e barras de progresso.
+- [x] Atualização da central de computadores para a identidade AURIX e superfícies com maior respiro.
+- [ ] Validar compilação, testes e pacote portátil no CI.
