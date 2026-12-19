@@ -1234,6 +1234,19 @@ public partial class MainWindow : Window
         PlaceholderDescription.Text = "Snapshots locais do inventário e diagnóstico. O histórico mantém até 30 coletas recentes nesta pasta da aplicação.";
         var history = reportStore.GetHistory();
         if (history.Count == 0) { AddInfo("Ainda não há histórico", "Atualize o diagnóstico para salvar a primeira coleta local."); return; }
+        var recurring = reportStore.GetRecurringDiagnostics();
+        if (recurring.Count == 0)
+        {
+            AddInfo("Sem recorrências confirmadas", "Ainda não há sinais repetidos em duas ou mais coletas recentes. Continue atualizando o diagnóstico para construir uma linha de base.");
+        }
+        else
+        {
+            AddInfo("Sinais recorrentes entre coletas", $"Encontrados {recurring.Count} padrões que apareceram em pelo menos duas coletas. Repetição indica persistência, não prova causa.");
+            foreach (var item in recurring.Take(12))
+            {
+                AddInfo(item.Title, $"{item.Type} • {item.SnapshotCount} coletas • {item.TotalOccurrences} ocorrência(s) • última: {item.LastSeen.ToLocalTime():dd/MM/yyyy HH:mm:ss}");
+            }
+        }
         foreach (var item in history)
         {
             var button = new Button

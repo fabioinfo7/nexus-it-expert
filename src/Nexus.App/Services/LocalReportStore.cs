@@ -9,8 +9,15 @@ namespace Nexus.App.Services;
 public sealed class LocalReportStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private readonly string historyDirectory = Path.Combine(AppContext.BaseDirectory, "Reports", "History");
-    private readonly string exportDirectory = Path.Combine(AppContext.BaseDirectory, "Reports", "Exports");
+    private readonly string historyDirectory;
+    private readonly string exportDirectory;
+
+    public LocalReportStore(string? baseDirectory = null)
+    {
+        var root = baseDirectory ?? AppContext.BaseDirectory;
+        historyDirectory = Path.Combine(root, "Reports", "History");
+        exportDirectory = Path.Combine(root, "Reports", "Exports");
+    }
 
     public string SaveSnapshot(InventoryReport report)
     {
@@ -42,6 +49,58 @@ public sealed class LocalReportStore
     {
         if (!File.Exists(path)) return null;
         return JsonSerializer.Deserialize<InventoryReport>(File.ReadAllText(path));
+    }
+
+
+    /// <summary>
+    /// Finds signals repeated across distinct local snapshots. Event message bodies are never read.
+    /// </summary>
+    public IReadOnlyList<DiagnosticRecurrence> GetRecurringDiagnostics(int maxSnapshots = 10)
+    {
+        if (maxSnapshots is < 2 or > 30)
+            throw new ArgumentOutOfRangeException(nameof(maxSnapshots), "Use entre 2 e 30 snapshots.");
+
+        var reports = GetHistory().Take(maxSnapshots)
+            .Select(item => Load(item.Path))
+            .Where(report => report is not null)
+            .Cast<InventoryReport>()
+            .OrderBy(report => report.CollectedAt)
+            .ToArray();
+
+        if (reports.Length < 2) return [];
+
+        var recurring = new List<DiagnosticRecurrence>();
+        recurring.AddRange(reports
+            .SelectMany(report => report.Findings
+                .Where(finding => !string.IsNullOrWhiteSpace(finding.Code))
+                .Select(finding => new { Report = report, Finding = finding }))
+            .GroupBy(x => x.Finding.Code, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(x => x.Report.CollectedAt).Distinct().Count() >= 2)
+            .Select(group => new DiagnosticRecurrence(
+                group.Key, "Achado de diagnóstico",
+                group.OrderByDescending(x => x.Report.CollectedAt).First().Finding.Title,
+                group.Select(x => x.Report.CollectedAt).Distinct().Count(),
+                group.Count(),
+                group.Min(x => x.Report.CollectedAt),
+                group.Max(x => x.Report.CollectedAt))));
+
+        recurring.AddRange(reports
+            .SelectMany(report => report.RecentEvents.Select(evt => new { Report = report, Event = evt }))
+            .GroupBy(x => $"{x.Event.LogName}|{x.Event.Source}|{x.Event.EventId}", StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Select(x => x.Report.CollectedAt).Distinct().Count() >= 2)
+            .Select(group => new DiagnosticRecurrence(
+                $"EVENT:{group.Key}", "Assinatura de evento",
+                $"{group.First().Event.Source} • ID {group.First().Event.EventId} • {group.First().Event.LogName}",
+                group.Select(x => x.Report.CollectedAt).Distinct().Count(),
+                group.Count(),
+                group.Min(x => x.Event.TimeGenerated),
+                group.Max(x => x.Event.TimeGenerated))));
+
+        return recurring
+            .OrderByDescending(item => item.SnapshotCount)
+            .ThenByDescending(item => item.TotalOccurrences)
+            .ThenBy(item => item.Title, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     public string ExportJson(InventoryReport report, string path)
@@ -88,4 +147,4 @@ small,.muted{color:#607086}li{margin:6px 0}footer{margin-top:32px;color:#607086;
     }
 }
 
-public sealed record StoredReport(string Path, DateTimeOffset CollectedAt, string ComputerName, int FindingCount, string OperatingSystem);
+public sealed record StoredReport(string Path, DateTimeOffset CollectedAt, string ComputerName, int FindingCount, string OperatingSystem);\n\npublic sealed record DiagnosticRecurrence(\n    string Key, string Type, string Title, int SnapshotCount, int TotalOccurrences,\n    DateTimeOffset FirstSeen, DateTimeOffset LastSeen);
