@@ -5,7 +5,7 @@ public sealed record OllamaRuntimeOptions
 {
     public Uri BaseAddress { get; init; } = new("http://127.0.0.1:11434/");
     public string Model { get; init; } = string.Empty;
-    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(90);
+    public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     public void Validate()
     {
