@@ -20,6 +20,15 @@ public sealed class RemoteInventoryClientTests
     }
 
     [Fact]
+    public void BuildReadOnlyScript_EnumeratesInstalledSoftwareBeforeSorting()
+    {
+        var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
+        Assert.Contains("$softwareItems = foreach ($path in $uninstallPaths)", script);
+        Assert.Contains("$software = @($softwareItems | Sort-Object Name -Unique | Select-Object -First 300)", script);
+        Assert.DoesNotContain("} | Sort-Object Name", script);
+    }
+
+    [Fact]
     public void BuildReadOnlyScript_UsesOnlyReadOnlyInventoryQueries()
     {
         var script = RemoteInventoryClient.BuildReadOnlyScript("workstation01.corp.example");
