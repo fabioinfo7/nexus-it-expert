@@ -1418,9 +1418,55 @@ public partial class MainWindow : Window
             CheckFileExists = true,
             Filter = "Arquivos compatíveis|*.txt;*.md;*.csv;*.json;*.xml;*.html;*.htm;*.log;*.ini;*.yaml;*.yml;*.ps1;*.bat;*.cmd;*.cs;*.xaml;*.sql;*.py;*.js;*.ts;*.css;*.reg;*.conf;*.pdf;*.docx;*.xlsx;*.pptx;*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|Todos os arquivos|*.*"
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(this) == true)
+            await AddChatAttachmentsAsync(dialog.FileNames);
+    }
 
-        foreach (var path in dialog.FileNames)
+    private void ChatComposer_DragOver(object sender, DragEventArgs e)
+    {
+        var hasFiles = e.Data.GetDataPresent(DataFormats.FileDrop);
+        e.Effects = hasFiles ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void ChatComposer_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            await AddChatAttachmentsAsync(paths);
+    }
+
+    private async void ChatInput_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.V || (Keyboard.Modifiers & ModifierKeys.Control) == 0 ||
+            !Clipboard.ContainsImage()) return;
+
+        var image = Clipboard.GetImage();
+        if (image is null) return;
+
+        e.Handled = true;
+        try
+        {
+            var tempDirectory = Path.Combine(AppContext.BaseDirectory, "Data", "Temp", "ChatAttachments");
+            Directory.CreateDirectory(tempDirectory);
+            var path = Path.Combine(tempDirectory, $"clipboard-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.png");
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                encoder.Save(stream);
+            }
+            await AddChatAttachmentsAsync([path]);
+            ChatAttachmentStatusText.Text = "Imagem da área de transferência anexada.";
+        }
+        catch (Exception ex)
+        {
+            ChatAttachmentStatusText.Text = $"Não foi possível colar a imagem: {ex.Message}";
+        }
+    }
+
+    private async Task AddChatAttachmentsAsync(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
         {
             if (pendingChatAttachments.Count >= 5)
             {
