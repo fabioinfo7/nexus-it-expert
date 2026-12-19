@@ -67,7 +67,7 @@ jobs:
         shell: pwsh
         run: |
           $package = Join-Path $env:GITHUB_WORKSPACE "artifacts\AURIX-Portable"
-          foreach ($file in @("AURIX.exe", "AURIX.dll", "AURIXAgent.dll")) {
+          foreach ($file in @("AURIX.exe", "AURIX.dll", "AURIXAgent.dll", "System.Speech.dll")) {
             $path = Join-Path $package $file
             if (-not (Test-Path -LiteralPath $path)) { throw "Arquivo obrigatório ausente: $file" }
             $info = Get-Item -LiteralPath $path
@@ -82,6 +82,7 @@ jobs:
             artifacts/AURIX-Portable/AURIX.exe
             artifacts/AURIX-Portable/AURIX.dll
             artifacts/AURIX-Portable/AURIXAgent.dll
+            artifacts/AURIX-Portable/System.Speech.dll
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
