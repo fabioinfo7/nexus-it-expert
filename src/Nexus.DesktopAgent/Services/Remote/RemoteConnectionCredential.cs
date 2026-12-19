@@ -32,9 +32,16 @@ public sealed class RemoteConnectionCredential : IDisposable
         byte[]? bytes = null;
         try
         {
-            var plain = Marshal.PtrToStringUni(pointer) ?? string.Empty;
-            bytes = Encoding.UTF8.GetBytes(plain);
-            plain = string.Empty;
+            var characters = new char[password.Length];
+            try
+            {
+                Marshal.Copy(pointer, characters, 0, characters.Length);
+                bytes = Encoding.UTF8.GetBytes(characters);
+            }
+            finally
+            {
+                Array.Clear(characters);
+            }
             writer.WriteLine(Convert.ToBase64String(Encoding.UTF8.GetBytes(Username)));
             writer.WriteLine(Convert.ToBase64String(bytes));
             writer.Flush();

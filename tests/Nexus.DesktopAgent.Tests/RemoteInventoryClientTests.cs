@@ -53,7 +53,7 @@ public sealed class RemoteInventoryClientTests
     [Fact]
     public void BuildReadOnlyScript_DefaultsToCurrentWindowsIdentityWithoutCredentialArgument()
     {
-        var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example"); Assert.Contains("$false", script); Assert.DoesNotContain("-Credential $credential", script);
+        var script = RemoteInventoryClient.BuildReadOnlyScript("pc01.example"); Assert.Contains("if ($false)", script); Assert.Contains("else { $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate", script);
     }
 
     [Fact]

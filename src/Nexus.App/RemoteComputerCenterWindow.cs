@@ -251,8 +251,13 @@ public sealed class RemoteComputerCenterWindow : Window
         {
             if (current.IsChecked != true)
             {
-                if (string.IsNullOrWhiteSpace(username.Text) || password.SecurePassword.Length == 0) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                try { using var entered = password.SecurePassword; selected = new RemoteConnectionCredential(username.Text, entered); }
+                if (string.IsNullOrWhiteSpace(username.Text)) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                try
+                {
+                    using var entered = password.SecurePassword;
+                    if (entered.Length == 0) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                    selected = new RemoteConnectionCredential(username.Text, entered);
+                }
                 catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
             }
             dialog.DialogResult = true;
