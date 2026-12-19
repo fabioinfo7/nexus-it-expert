@@ -190,7 +190,7 @@ public sealed class RemoteComputerCenterWindow : Window
                 try
                 {
                     remoteAudit.Record(t, "remote_inventory_read", false,
-                        failureCode: ex is TimeoutException ? "timeout" : ex is UnauthorizedAccessException ? "access_denied" : "query_failed");
+                        failureCode: ex is TimeoutException ? "timeout" : ex is UnauthorizedAccessException ? "access_denied" : ex is System.ComponentModel.Win32Exception ? "process_start_failed" : "query_failed");
                     feedback.Text = $"Falha no inventário remoto: {ex.Message} • tentativa registrada na auditoria.";
                 }
                 catch (Exception auditError) { feedback.Text = $"Falha no inventário e na auditoria: {auditError.GetType().Name}."; }
@@ -229,7 +229,8 @@ public sealed class RemoteComputerCenterWindow : Window
             {
                 remoteAudit.Record(t, "remote_services_processes_read", false,
                     failureCode: ex is TimeoutException ? "timeout" :
-                        ex is UnauthorizedAccessException ? "access_denied" : "query_failed");
+                        ex is UnauthorizedAccessException ? "access_denied" :
+                        ex is System.ComponentModel.Win32Exception ? "process_start_failed" : "query_failed");
             }
             catch (Exception auditError)
             {
