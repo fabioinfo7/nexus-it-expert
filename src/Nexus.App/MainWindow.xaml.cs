@@ -1568,12 +1568,6 @@ public partial class MainWindow : Window
         return true;
     }
 
-    private void ComputerCenter_Click(object sender, RoutedEventArgs e)
-    {
-        var window = new RemoteComputerCenterWindow { Owner = this };
-        window.ShowDialog();
-    }
-
     private void AddInfo(string title, string description)
     {
         var content = new StackPanel { Margin = new Thickness(15, 1, 2, 1) };
