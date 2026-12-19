@@ -58,7 +58,7 @@ public sealed class LocalReportStoreRecurrenceTests : IDisposable
         new("NEXUS", "1.31.0", collectedAt,
             new ComputerInfo("TEST-PC", "", "x64", 4, 100, "CPU", 8UL * 1024 * 1024 * 1024),
             new OperatingSystemInfo("Windows 11", "10.0", "64-bit", ".NET"),
-            [], [], [], [], [], [], [], [], events, findings);
+            [], [], [], [], [], [], [], [], [], events, findings);
 
     private static EventLogRecordInfo Event(string log, string source, long id, string time) =>
         new(log, DateTimeOffset.Parse(time), "Error", id, source, "Mensagem privada que não deve ser usada.");
