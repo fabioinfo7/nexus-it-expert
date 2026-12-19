@@ -61,3 +61,7 @@ O catálogo gera apenas planos não executáveis. Pré-checagens aparecem como `
 - O botão de confirmação registra somente uma solicitação. Ele **não** aprova, não emite grant, não chama o ApprovalGate e não executa reparos.
 - Execução continua bloqueada: a interface WPF ainda não possui um canal IPC autenticado e protegido até o agente, nem autenticação forte contra adulteração do processo. O gate existente continua isolado e não é apresentado como uma fronteira de segurança pronta para produção.
 - Os arquivos de auditoria ficam na pasta `Data/Audit` da NEXUS e usam as permissões herdadas do SSD/pasta. Isso facilita transportar histórico e auditoria junto ao aplicativo, mas não equivale a armazenamento inviolável; administradores locais ou processos com o mesmo nível de privilégio podem alterar arquivos. Proteja fisicamente o SSD e mantenha cópias de segurança.
+
+
+## Análise de falhas por metadados — 1.29
+A análise de hipóteses utiliza apenas categoria, IDs, origem e horários dos eventos. Correlação entre aplicativo e serviço usa uma janela de 15 minutos e é apresentada como coincidência temporal, nunca como prova causal. A confiança é conservadora; mensagens completas e conteúdo de exceções não são usados por este correlacionador. Recomendações são informativas e não executam comandos, reiniciam serviços, removem suplementos ou alteram configurações. Para confirmação, o operador deve revisar o evento original e o contexto do computador.

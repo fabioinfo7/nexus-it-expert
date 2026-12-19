@@ -86,7 +86,10 @@ public sealed class SupportEvidenceCollector(SystemInventoryService inventorySer
             r.InstalledPrograms.Where(x => ContainsAny(x.Name, "outlook", "microsoft 365", "office"))
                 .Select(x => $"{x.Name}; versão {x.Version ?? "n/d"}; publicador {x.Publisher ?? "n/d"}").ToArray()),
         Item("related-events", "Metadados de eventos recentes relacionados ao Outlook/Office (sem mensagem)",
-            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "outlook", "office"))))
+            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "outlook", "office")))),
+        Item("probable-causes", "Hipóteses de diagnóstico e próximas verificações",
+            FailureCorrelationAnalyzer.Analyze(ApplicationFailureAnalyzer.Analyze(r.RecentEvents))
+                .Select(x => $"{x.Title} [{x.Confidence}]: {x.Explanation} Recomendação: {x.Recommendation}").ToArray())
     ];
 
     private static IReadOnlyList<SupportEvidenceItem> CollectApplication(InventoryReport r) =>
@@ -98,6 +101,10 @@ public sealed class SupportEvidenceCollector(SystemInventoryService inventorySer
         Item("failure-patterns", "Padrões de falha identificados por provedor e ID de evento (indícios, não diagnóstico)",
             ApplicationFailureAnalyzer.Analyze(r.RecentEvents)
                 .Select(x => $"{x.Category}: {x.Count} evento(s); IDs {string.Join(",", x.EventIds)}; primeiro {x.FirstSeen:O}; último {x.LastSeen:O}; origens {string.Join(", ", x.Sources)}")
+                .ToArray()),
+        Item("probable-causes", "Hipóteses explicáveis e recomendações (não confirmam causalidade)",
+            FailureCorrelationAnalyzer.Analyze(ApplicationFailureAnalyzer.Analyze(r.RecentEvents))
+                .Select(x => $"{x.Title} [{x.Confidence}]: {x.Explanation} Recomendação: {x.Recommendation}")
                 .ToArray())
     ];
 
@@ -134,7 +141,10 @@ public sealed class SupportEvidenceCollector(SystemInventoryService inventorySer
                                   string.Equals(x.RuntimeStatus, "Stopped", StringComparison.OrdinalIgnoreCase))
                 .Take(50).Select(x => $"{x.Name} ({x.DisplayName ?? x.Name})").ToArray()),
         Item("service-control-events", "Metadados recentes do Service Control Manager (sem mensagem)",
-            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "service control manager"))))
+            EventMetadata(r.RecentEvents.Where(x => ContainsAny(x.Source, "service control manager")))),
+        Item("probable-causes", "Hipóteses de diagnóstico e próximas verificações",
+            FailureCorrelationAnalyzer.Analyze(ApplicationFailureAnalyzer.Analyze(r.RecentEvents))
+                .Select(x => $"{x.Title} [{x.Confidence}]: {x.Explanation} Recomendação: {x.Recommendation}").ToArray())
     ];
 
     private static SupportEvidenceItem Item(string key, string description, IReadOnlyList<string> values) =>

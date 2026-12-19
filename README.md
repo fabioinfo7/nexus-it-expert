@@ -1,4 +1,4 @@
-# NEXUS IT EXPERT — versão 1.26.0
+# NEXUS IT EXPERT — versão 1.29.0
 
 Assistente portátil de suporte, diagnóstico e administração do Windows. O agente local é executado no computador atendido; o SSD portátil contém a aplicação e seus dados.
 
@@ -19,6 +19,10 @@ Relatórios podem conter nome do computador, caminhos, dados de eventos e outras
 ## Canal local com o agente (base IPC 1.7)
 
 `NEXUSAgent.exe --pipe-server` inicia o pipe nomeado `NexusAgent-v1`, com `PipeOptions.CurrentUserOnly`, limite de 4 KB e protocolo JSON estrito. Nesta entrega, o único pedido aceito é `status`; comandos, scripts, IDs de ferramentas, argumentos e reparos são rejeitados. O canal é uma base de transporte, não uma autorização de execução. Processos sob a mesma conta Windows ainda pertencem ao mesmo limite de confiança; autenticação da UI/processo e IPC com privilégios elevados continuam pendentes.
+
+## Análise de falhas 1.29
+
+A coleta direcionada inclui hipóteses explicáveis para falhas de Outlook/Office, aplicativos, serviços do Windows e armazenamento. A correlação temporal entre eventos de aplicativo e serviço usa uma janela de 15 minutos e é rotulada como indício, não causalidade. As recomendações são somente leitura; nenhuma correção é executada automaticamente.
 
 ## Estado técnico
 
