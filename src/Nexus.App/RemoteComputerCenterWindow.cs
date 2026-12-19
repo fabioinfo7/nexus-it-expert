@@ -1,4 +1,7 @@
 using System.Text.Json;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Text;
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
@@ -246,39 +249,90 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private bool TryPromptRemoteCredential(out RemoteConnectionCredential? credential)
     {
-        RemoteConnectionCredential? selected = null;
-        var dialog = new Window { Title = "Autenticação remota • AURIX", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
-        var panel = new StackPanel { Margin = new Thickness(22) };
-        panel.Children.Add(new TextBlock { Text = "Como deseja autenticar neste computador?", Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
-        var current = new CheckBox { Content = "Usar a conta do Windows atual (sem solicitar credenciais)", IsChecked = false, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) }; panel.Children.Add(current);
-        panel.Children.Add(new TextBlock { Text = "Usuário (DOMÍNIO\\usuário ou usuário@domínio)", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 0, 0, 5) });
-        var username = new TextBox { Text = $"{Environment.UserDomainName}\\{Environment.UserName}", Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = true }; panel.Children.Add(username);
-        panel.Children.Add(new TextBlock { Text = "Senha", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 12, 0, 5) });
-        var password = new PasswordBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = true }; panel.Children.Add(password);
-        panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A AURIX tenta WinRM HTTPS, WinRM HTTP e WMI/DCOM, conforme o que estiver habilitado na estação.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
-        current.Checked += (_, _) => { username.IsEnabled = false; password.IsEnabled = false; };
-        current.Unchecked += (_, _) => { username.IsEnabled = true; password.IsEnabled = true; };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        var cancel = new Button { Content = "Cancelar", Padding = new Thickness(14, 8, 14, 8), Margin = new Thickness(0, 0, 8, 0) }; cancel.Click += (_, _) => dialog.DialogResult = false;
-        var proceed = new Button { Content = "Continuar", Padding = new Thickness(14, 8, 14, 8), Background = B("#6558D7"), Foreground = Brushes.White };
-        proceed.Click += (_, _) =>
+        credential = null;
+        var info = new NativeCredUi.CredUiInfo
         {
-            if (current.IsChecked != true)
-            {
-                if (string.IsNullOrWhiteSpace(username.Text)) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                try
-                {
-                    using var entered = password.SecurePassword;
-                    if (entered.Length == 0) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-                    selected = new RemoteConnectionCredential(username.Text, entered);
-                }
-                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
-            }
-            dialog.DialogResult = true;
+            Size = Marshal.SizeOf<NativeCredUi.CredUiInfo>(),
+            Parent = new System.Windows.Interop.WindowInteropHelper(this).Handle,
+            Message = $"Informe as credenciais autorizadas para acessar {Target ?? "o computador remoto"}.",
+            Caption = "Autenticação remota • AURIX",
+            Banner = IntPtr.Zero
         };
-        actions.Children.Add(cancel); actions.Children.Add(proceed); panel.Children.Add(actions); dialog.Content = panel;
-        if (dialog.ShowDialog() != true) { selected?.Dispose(); credential = null; return false; }
-        credential = selected; return true;
+        var username = new StringBuilder(513);
+        username.Append($"{Environment.UserDomainName}\\{Environment.UserName}");
+        var password = new StringBuilder(256);
+        var save = false;
+        const uint flags = 0x00000080 | 0x00040000 | 0x00000002; // ALWAYS_SHOW_UI | GENERIC_CREDENTIALS | DO_NOT_PERSIST
+        var result = NativeCredUi.CredUIPromptForCredentials(
+            ref info, $"AURIX-REMOTE-{Target}", IntPtr.Zero, 0,
+            username, username.Capacity, password, password.Capacity, ref save, flags);
+
+        if (result == 1223)
+        {
+            Clear(password);
+            return false;
+        }
+        if (result != 0)
+        {
+            Clear(password);
+            MessageBox.Show(this, $"O Windows não conseguiu abrir a autenticação. Código: {result}.",
+                "AURIX • Autenticação", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(username.ToString()) || password.Length == 0)
+            {
+                MessageBox.Show(this, "Informe usuário e senha para continuar.", "AURIX",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            using var secure = new SecureString();
+            foreach (var character in password.ToString()) secure.AppendChar(character);
+            secure.MakeReadOnly();
+            credential = new RemoteConnectionCredential(username.ToString(), secure);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "AURIX • Autenticação",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        finally
+        {
+            Clear(password);
+            username.Clear();
+        }
+    }
+
+    private static void Clear(StringBuilder value)
+    {
+        for (var i = 0; i < value.Length; i++) value[i] = '\\0';
+        value.Clear();
+    }
+
+    private static class NativeCredUi
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        internal struct CredUiInfo
+        {
+            public int Size;
+            public IntPtr Parent;
+            [MarshalAs(UnmanagedType.LPWStr)] public string Message;
+            [MarshalAs(UnmanagedType.LPWStr)] public string Caption;
+            public IntPtr Banner;
+        }
+
+        [DllImport("credui.dll", EntryPoint = "CredUIPromptForCredentialsW",
+            CharSet = CharSet.Unicode, ExactSpelling = true)]
+        internal static extern uint CredUIPromptForCredentials(
+            ref CredUiInfo info, string target, IntPtr context, int authError,
+            StringBuilder userName, int userNameMax, StringBuilder password,
+            int passwordMax, [MarshalAs(UnmanagedType.Bool)] ref bool save,
+            uint flags);
     }
 
     private void RemoveSelected()
