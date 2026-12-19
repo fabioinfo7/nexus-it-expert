@@ -218,7 +218,7 @@ public sealed class RemoteComputerCenterWindow : Window
             var result = await RemoteSystemDetailsClient.CollectAsync(t, credential: credential);
             remoteAudit.Record(t, "remote_services_processes_read", true,
                 result.Services.GetArrayLength(), result.Processes.GetArrayLength());
-            var window = new RemoteSystemDetailsWindow(t, result) { Owner = this };
+            var window = new RemoteSystemDetailsWindow(t, result, credential, securityPolicy, new SecurityAuditStore()) { Owner = this };
             window.ShowDialog();
             feedback.Text = $"Consulta concluída e auditada para {t} • {result.ConnectionMethod}. Nenhuma alteração foi realizada.";
             feedback.Foreground = B("#51E6B4");
@@ -470,9 +470,14 @@ public sealed class RemoteSystemDetailsWindow : Window
     private readonly ComboBox serviceState = CreateFilter(new[] { "Todos os estados", "Em execução", "Parados", "Pausados" });
     private readonly TextBlock serviceSummary = CreateSummary();
     private readonly TextBlock processSummary = CreateSummary();
+    private readonly RemoteConnectionCredential? credential;
+    private readonly SecurityActionPolicyStore securityPolicy;
+    private readonly SecurityAuditStore securityAudit;
+    private readonly string target;
 
-    public RemoteSystemDetailsWindow(string target, RemoteSystemDetailsResult result)
+    public RemoteSystemDetailsWindow(string target, RemoteSystemDetailsResult result, RemoteConnectionCredential? credential, SecurityActionPolicyStore securityPolicy, SecurityAuditStore securityAudit)
     {
+        this.target = target; this.credential = credential; this.securityPolicy = securityPolicy; this.securityAudit = securityAudit;
         Title = $"AURIX • Serviços e processos • {target}";
         Width = 1180; Height = 780; MinWidth = 850; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -485,7 +490,7 @@ public sealed class RemoteSystemDetailsWindow : Window
         var header = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
         header.Children.Add(new TextBlock
         {
-            Text = "CONSULTA REMOTA  /  SOMENTE LEITURA",
+            Text = "CONSULTA REMOTA  /  AÇÕES COM CONFIRMAÇÃO",
             Foreground = Accent, FontSize = 10, FontWeight = FontWeights.Bold
         });
         header.Children.Add(new TextBlock
@@ -549,6 +554,14 @@ public sealed class RemoteSystemDetailsWindow : Window
         toolbar.Children.Add(filters);
         serviceSummary.Margin = new Thickness(0, 8, 0, 0);
         toolbar.Children.Add(serviceSummary);
+        var serviceActions = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        foreach (var item in new[] { ("Iniciar serviço", "start_service"), ("Parar serviço", "stop_service"), ("Reiniciar serviço", "restart_service") })
+        {
+            var button = new Button { Content = item.Item1, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 7, 10, 7) };
+            button.Click += async (_, _) => await ExecuteSelectedServiceAsync(item.Item2);
+            serviceActions.Children.Add(button);
+        }
+        toolbar.Children.Add(serviceActions);
         DockPanel.SetDock(toolbar, Dock.Top);
         panel.Children.Add(toolbar);
         panel.Children.Add(servicesGrid);
@@ -576,12 +589,48 @@ public sealed class RemoteSystemDetailsWindow : Window
         toolbar.Children.Add(processSearch);
         processSummary.Margin = new Thickness(0, 8, 0, 0);
         toolbar.Children.Add(processSummary);
+        var terminate = new Button { Content = "Encerrar processo selecionado (forçado)", Margin = new Thickness(0, 10, 0, 0), Padding = new Thickness(10, 7, 10, 7) };
+        terminate.Click += async (_, _) => await TerminateSelectedProcessAsync();
+        toolbar.Children.Add(terminate);
         DockPanel.SetDock(toolbar, Dock.Top);
         panel.Children.Add(toolbar);
         panel.Children.Add(processesGrid);
         return new TabItem { Header = $"  PROCESSOS  ({allProcesses.Count:N0})  ", Content = panel };
     }
 
+    private async Task ExecuteSelectedServiceAsync(string operation)
+    {
+        if (!securityPolicy.IsAuthorized("remote_service_control")) { MessageBox.Show(this, "Controle de serviços remotos não está autorizado."); return; }
+        if (servicesGrid.SelectedItem is not RemoteServiceRow selected) { MessageBox.Show(this, "Selecione um serviço."); return; }
+        var verb = operation switch { "start_service" => "INICIAR", "stop_service" => "PARAR", _ => "REINICIAR" };
+        if (MessageBox.Show(this, verb + " o serviço " + selected.DisplayName + " (" + selected.Name + ") em " + target + "?\n\nA ação será registrada na auditoria.", "Confirmar ação remota", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        await RunRemoteActionAsync(operation, selected.Name, "remote_service_control", verb + " serviço " + selected.Name);
+    }
+
+    private async Task TerminateSelectedProcessAsync()
+    {
+        if (!securityPolicy.IsAuthorized("remote_process_control")) { MessageBox.Show(this, "Controle de processos remotos não está autorizado."); return; }
+        if (processesGrid.SelectedItem is not RemoteProcessRow selected) { MessageBox.Show(this, "Selecione um processo."); return; }
+        if (MessageBox.Show(this, "ENCERRAR FORÇADAMENTE " + selected.ProcessName + " (PID " + selected.Id + ") em " + target + "?\n\nIsso pode causar perda de dados.", "Confirmar encerramento remoto", MessageBoxButton.YesNo, MessageBoxImage.Stop) != MessageBoxResult.Yes) return;
+        await RunRemoteActionAsync("kill_process", selected.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), "remote_process_control", "Encerrar processo " + selected.ProcessName + " PID " + selected.Id);
+    }
+
+    private async Task RunRemoteActionAsync(string operation, string identifier, string policyId, string title)
+    {
+        try
+        {
+            IsEnabled = false;
+            var result = await RemoteActionClient.ExecuteAsync(target, operation, identifier, credential);
+            securityAudit.RecordExecution(policyId, title, target, result, true);
+            MessageBox.Show(this, "Operação concluída em " + target + ".\n" + result, "AURIX • Ação remota", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            try { securityAudit.RecordExecution(policyId, title, target, ex.Message, false); } catch { }
+            MessageBox.Show(this, ex.Message, "AURIX • Falha na ação remota", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { IsEnabled = true; }
+    }
     private void ApplyServiceFilter()
     {
         var query = serviceSearch.Text.Trim();
