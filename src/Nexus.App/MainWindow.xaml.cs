@@ -13,6 +13,7 @@ using Nexus.App.Services;
 using Nexus.DesktopAgent.Models;
 using Nexus.DesktopAgent.Services;
 using Nexus.DesktopAgent.Services.AI;
+using Nexus.DesktopAgent.Services.Support;
 
 namespace Nexus.App;
 
@@ -1139,7 +1140,78 @@ public partial class MainWindow : Window
         PlaceholderTitle.Text = "Diagnóstico baseado em evidências";
         PlaceholderDescription.Text = currentReport is null ? "Aguardando coleta local." : $"Coleta de {currentReport.CollectedAt:dd/MM/yyyy HH:mm:ss} • {currentReport.Findings.Count} achado(s). Selecione um item para consultar detalhes e recomendações.";
         if (currentReport is null) return;
-        if (currentReport.Findings.Count == 0) { AddInfo("Nenhum achado nesta coleta", "Isso não garante ausência de problemas. A NEXUS analisa somente os sinais disponíveis no inventário atual."); return; }
+
+        var failurePatterns = ApplicationFailureAnalyzer.Analyze(currentReport.RecentEvents);
+        var probableCauses = FailureCorrelationAnalyzer.Analyze(failurePatterns);
+        AddInfo("Análise de eventos do Windows",
+            failurePatterns.Count == 0
+                ? "Nenhum padrão conhecido de falha foi identificado nos metadados dos eventos coletados. Isso não descarta problemas."
+                : $"{failurePatterns.Sum(x => x.Count)} evento(s) em {failurePatterns.Count} categoria(s). A análise usa IDs, provedores e horários; não lê mensagens completas dos eventos.");
+
+        if (probableCauses.Count > 0)
+        {
+            PlaceholderContent.Children.Add(new TextBlock
+            {
+                Text = "HIPÓTESES E PRÓXIMAS VERIFICAÇÕES",
+                FontSize = 11, FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)),
+                Margin = new Thickness(0, 14, 0, 8)
+            });
+            foreach (var cause in probableCauses)
+            {
+                var confidenceColor = cause.Confidence == "Medium"
+                    ? Color.FromRgb(245, 184, 90)
+                    : Color.FromRgb(145, 160, 184);
+                var content = new StackPanel();
+                content.Children.Add(new TextBlock
+                {
+                    Text = cause.Title, FontSize = 15, FontWeight = FontWeights.SemiBold,
+                    Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = $"CONFIANÇA {cause.Confidence.ToUpperInvariant()}",
+                    FontSize = 10, FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(confidenceColor), Margin = new Thickness(0, 5, 0, 8)
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = cause.Explanation, Foreground = new SolidColorBrush(Color.FromRgb(190, 207, 226)),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = "PRÓXIMA VERIFICAÇÃO", FontSize = 10, FontWeight = FontWeights.Bold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), Margin = new Thickness(0, 10, 0, 4)
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = cause.Recommendation, Foreground = new SolidColorBrush(Color.FromRgb(205, 219, 237)),
+                    TextWrapping = TextWrapping.Wrap
+                });
+                content.Children.Add(new TextBlock
+                {
+                    Text = "Evidências: " + string.Join(" • ", cause.Evidence),
+                    FontSize = 10, Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)),
+                    TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0)
+                });
+                PlaceholderContent.Children.Add(new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(18, 29, 47)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(39, 54, 76)),
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(16), Margin = new Thickness(0, 5, 0, 8),
+                    Child = content
+                });
+            }
+        }
+
+        if (currentReport.Findings.Count == 0)
+        {
+            AddInfo("Nenhum achado estrutural nesta coleta",
+                "A análise de eventos acima é complementar. A ausência de achados não garante ausência de problemas.");
+            return;
+        }
         var list = new ListBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Brushes.White, MaxHeight = 330, Margin = new Thickness(0, 12, 0, 12) };
         foreach (var finding in currentReport.Findings)
             list.Items.Add(new FindingItem(finding.Code, finding.Title, $"{finding.Severity} • Confiança: {finding.Confidence}"));
