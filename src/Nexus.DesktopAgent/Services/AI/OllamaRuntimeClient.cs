@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Nexus.DesktopAgent.Services.AI;
 
-public sealed record AiChatMessage(string Role, string Content);
+public sealed record AiChatMessage(string Role, string Content, IReadOnlyList<string>? Images = null);
 public sealed record OllamaModelInfo(string Name, long? SizeBytes);
 public sealed record OllamaRuntimeStatus(bool IsAvailable, string Message, IReadOnlyList<OllamaModelInfo> Models);
 public sealed record AiChatResponse(string Model, string Content, bool Done);
@@ -101,7 +101,7 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
         var request = new ChatRequest
         {
             Model = _options.Model,
-            Messages = messages.Select(x => new ChatMessagePayload { Role = x.Role, Content = x.Content }).ToArray(),
+            Messages = messages.Select(x => new ChatMessagePayload { Role = x.Role, Content = x.Content, Images = x.Images?.ToArray() }).ToArray(),
             Stream = false,
             Options = new InferenceOptionsPayload
             {
@@ -131,7 +131,7 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
             if (message is null ||
                 message.Role is not ("system" or "user" or "assistant") ||
                 string.IsNullOrWhiteSpace(message.Content) ||
-                message.Content.Length > 16_000)
+                message.Content.Length > 64_000 || (message.Images?.Count ?? 0) > 5)
                 throw new ArgumentException(
                     "Cada mensagem deve ter papel system, user ou assistant e conteúdo entre 1 e 16.000 caracteres.",
                     nameof(messages));

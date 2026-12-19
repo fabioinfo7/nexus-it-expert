@@ -11,7 +11,7 @@
     <Product>AURIX AI</Product>
     <AssemblyTitle>AURIX AI — IT Support Platform</AssemblyTitle>
     <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
-    <Version>1.33.0</Version>
+    <Version>1.34.0</Version>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
+  <ItemGroup><PackageReference Include="PdfPig" Version="0.1.9" /></ItemGroup>\n  <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
 </Project>

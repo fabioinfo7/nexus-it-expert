@@ -50,3 +50,4 @@
 - [x] Estilos globais para controles, tabelas, abas, listas, filtros e barras de progresso.
 - [x] Atualização da central de computadores para a identidade AURIX e superfícies com maior respiro.
 - [ ] Validar compilação, testes e pacote portátil no CI.
+\n\n## Anexos multimodais no chat — 1.34\n- [x] Seletor de múltiplos anexos no chat, com lista visual, tamanho, remoção e limites de segurança.\n- [x] Extração local de texto de TXT, Markdown, CSV, JSON, XML, HTML, logs, configurações e código.\n- [x] Leitura de PDF e documentos DOCX, XLSX e PPTX.\n- [x] Envio de imagens JPEG/PNG no payload multimodal do Ollama; BMP/GIF/TIFF convertidos para PNG.\n- [x] Conteúdo do anexo associado à mensagem e ao histórico da conversa; aviso quando o modelo não oferece visão.\n- [ ] Validar compilação, testes e pacote portátil no CI e testar com modelos de visão.\n
