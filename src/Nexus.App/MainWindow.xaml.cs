@@ -588,15 +588,19 @@ public partial class MainWindow : Window
                 {
                     var scanLayout = (portableAiRuntime ?? new PortableOllamaRuntimeManager(AppContext.BaseDirectory)).Layout;
                     Directory.CreateDirectory(scanLayout.ModelsDirectory);
-                    status.Text = $"Procurando arquivos GGUF em {scanLayout.ModelsDirectory}…";
+                    status.Text = "Procurando armazenamentos Ollama existentes (blobs, manifests e metadata)…";
+                    var storeImport = await OllamaModelStoreImporter.ImportKnownStoresAsync(
+                        scanLayout.ModelsDirectory, AppContext.BaseDirectory,
+                        new Progress<string>(message => status.Text = message));
+                    status.Text = $"Armazenamentos Ollama encontrados: {storeImport.StoresFound}. " +
+                                  $"Arquivos copiados: {storeImport.FilesCopied}; já existentes: {storeImport.FilesAlreadyPresent}; ignorados: {storeImport.FilesSkipped}. " +
+                                  "O runtime ainda não está pronto para carregar a lista. Prepare o runtime e atualize os modelos.";
                     var files = await Task.Run(() => Directory.EnumerateFiles(
                         scanLayout.ModelsDirectory, "*.gguf", SearchOption.AllDirectories)
                         .Where(file => new FileInfo(file).Length > 0)
                         .OrderBy(file => file, StringComparer.OrdinalIgnoreCase).ToArray());
-                    status.Text = files.Length == 0
-                        ? $"Nenhum arquivo GGUF encontrado em {scanLayout.ModelsDirectory}. Copie os arquivos .gguf para essa pasta e tente novamente. Para registrar/carregar os modelos, primeiro prepare o runtime portátil."
-                        : $"Foram encontrados {files.Length} arquivo(s) GGUF. O runtime ainda não está pronto para registrá-los. Prepare o runtime e execute a varredura novamente.\n\n" +
-                          string.Join("\n", files.Select(file => "• " + Path.GetRelativePath(scanLayout.ModelsDirectory, file)));
+                    if (files.Length > 0)
+                        status.Text += $"\nTambém foram encontrados {files.Length} arquivo(s) GGUF avulso(s).";
                 }
                 catch (Exception ex) { status.Text = $"Falha ao verificar a pasta de modelos: {ex.Message}"; }
                 finally { scanUnavailable.IsEnabled = true; }
@@ -912,7 +916,13 @@ public partial class MainWindow : Window
             var failed = 0;
             try
             {
-                feedback.Text = $"Varrendo a pasta portátil em busca de arquivos GGUF…{Environment.NewLine}{modelPath}";
+                feedback.Text = $"Procurando armazenamentos Ollama existentes (blobs, manifests, manifests-v2 e metadata)…{Environment.NewLine}{modelPath}";
+                var storeImport = await OllamaModelStoreImporter.ImportKnownStoresAsync(
+                    modelPath, AppContext.BaseDirectory,
+                    new Progress<string>(message => feedback.Text = message));
+                feedback.Text = $"Migração do armazenamento Ollama concluída • {storeImport.StoresFound} origem(ns) • " +
+                                $"{storeImport.FilesCopied} arquivo(s) copiado(s) • {storeImport.FilesAlreadyPresent} já existente(s) • " +
+                                $"{storeImport.FilesSkipped} ignorado(s). Agora verificando arquivos GGUF avulsos…";
                 var ggufFiles = await Task.Run(() => Directory.EnumerateFiles(modelPath, "*.gguf", SearchOption.AllDirectories)
                     .Where(path => File.Exists(path) && new FileInfo(path).Length > 0)
                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray());
