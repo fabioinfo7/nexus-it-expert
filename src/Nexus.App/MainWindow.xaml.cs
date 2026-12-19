@@ -21,6 +21,7 @@ using Nexus.DesktopAgent.Models;
 using Nexus.DesktopAgent.Services;
 using Nexus.DesktopAgent.Services.AI;
 using Nexus.DesktopAgent.Services.Support;
+using Nexus.DesktopAgent.Services.Repairs;
 
 namespace Nexus.App;
 
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ChatAttachment> pendingChatAttachments = [];
     private readonly LocalReportStore reportStore = new();
     private readonly SecurityAuditStore securityAudit = new();
+    private readonly SecurityActionPolicyStore securityPolicy = new();
     private readonly string sessionId = Guid.NewGuid().ToString("N");
     private OllamaRuntimeClient? aiClient;
     private PortableOllamaRuntimeManager? portableAiRuntime;
@@ -545,11 +547,7 @@ public partial class MainWindow : Window
         else if (page == "security") ShowSecurity();
         else if (page == "remote") ShowRemoteIT();
         else if (page == "ai-models") await ShowAiModelsAsync();
-        else if (page == "repairs")
-        {
-            PlaceholderDescription.Text = "Os planos de reparo tipados e as pré-checagens estão disponíveis no núcleo, mas a execução permanece bloqueada. Esta tela não autoriza alterações.";
-            AddInfo("Proteção ativa", "Nenhum serviço será reiniciado, cache DNS limpo, arquivo alterado ou comando SFC/DISM executado nesta versão.");
-        }
+        else if (page == "repairs") ShowRepairs();
     }
 
 
@@ -871,8 +869,8 @@ public partial class MainWindow : Window
     private void ShowRemoteIT()
     {
         PlaceholderTitle.Text = "Gerenciador remoto de computadores";
-        PlaceholderDescription.Text = "Administre estações Windows com coleta remota segura e somente leitura. A conexão utiliza WinRM sobre HTTPS e a identidade Windows atual.";
-        AddInfo("Requisitos de conexão", "O destino precisa ter WinRM HTTPS configurado, certificado TLS válido para o nome DNS, porta TCP 5986 acessível e sua conta autorizada. Não informe IP neste fluxo: o nome DNS permite validar a identidade do servidor.");
+        PlaceholderDescription.Text = "Consulte inventário, serviços, processos e eventos de estações Windows usando hostname, nome NetBIOS ou endereço IP.";
+        AddInfo("Como a conexão funciona", "A AURIX tenta WinRM HTTPS, depois WinRM HTTP com autenticação Negotiate e, se necessário, WMI/DCOM. A máquina remota precisa permitir o método escolhido no firewall e sua conta precisa ter permissão. Em redes de domínio, prefira Kerberos; em grupos de trabalho ou por IP, podem ser necessárias credenciais e configurações adicionais.");
 
         var hostInput = new TextBox
         {
@@ -884,7 +882,7 @@ public partial class MainWindow : Window
             Padding = new Thickness(12), FontSize = 13,
             HorizontalAlignment = HorizontalAlignment.Left
         };
-        PlaceholderContent.Children.Add(new TextBlock { Text = "Nome DNS / NetBIOS do computador", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
+        PlaceholderContent.Children.Add(new TextBlock { Text = "Hostname, nome NetBIOS ou endereço IP", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 7) });
         PlaceholderContent.Children.Add(hostInput);
 
         var registry = new RemoteComputerRegistry();
@@ -955,7 +953,7 @@ public partial class MainWindow : Window
             try
             {
                 var result = await RemoteEndpointProbe.CheckAsync(target, TimeSpan.FromSeconds(3));
-                var state = result.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL";
+                var state = result.TcpReachable ? $"PORTA {result.Port} ACESSÍVEL" : "SEM CONEXÃO REMOTA";
                 if (item is not null) item.Content = $"{target}  •  {state}";
                 registryFeedback.Text = $"{target}: {result.Message}";
                 registryFeedback.Foreground = new SolidColorBrush(result.TcpReachable
@@ -1012,7 +1010,7 @@ public partial class MainWindow : Window
 
         var probeButton = new Button
         {
-            Content = "Verificar conectividade WinRM HTTPS",
+            Content = "Verificar conectividade remota",
             Style = (Style)FindResource("Primary"),
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 12, 8, 6)
@@ -1020,11 +1018,11 @@ public partial class MainWindow : Window
         probeButton.Click += async (_, _) =>
         {
             probeButton.IsEnabled = false;
-            result.Text = "Consultando DNS e porta TCP 5986…";
+            result.Text = "Consultando DNS e portas de acesso remoto…";
             try
             {
                 var probe = await RemoteEndpointProbe.CheckAsync(hostInput.Text);
-                result.Text = $"Destino: {probe.Target}\nDNS: {(probe.ResolvedAddresses.Count == 0 ? "não resolvido" : string.Join(", ", probe.ResolvedAddresses))}\nWinRM HTTPS TCP 5986: {(probe.TcpReachable ? "ACESSÍVEL" : "SEM CONEXÃO")}\nDetalhe: {probe.Message}\n\nEsta verificação não autentica no computador nem executa comandos.";
+                result.Text = $"Destino: {probe.Target}\nDNS: {(probe.ResolvedAddresses.Count == 0 ? "não resolvido" : string.Join(", ", probe.ResolvedAddresses))}\nPorta de acesso detectada: {(probe.TcpReachable ? probe.Port.ToString() : "nenhuma")}\nDetalhe: {probe.Message}\n\nEsta verificação não autentica no computador nem executa comandos.";
                 result.Foreground = new SolidColorBrush(probe.TcpReachable ? Color.FromRgb(77, 211, 164) : Color.FromRgb(245, 184, 90));
             }
             catch (Exception ex)
@@ -1053,14 +1051,19 @@ public partial class MainWindow : Window
         var inventoryPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 8) };
         inventoryButton.Click += async (_, _) =>
         {
+            if (!EnsureActionAuthorized("remote_inventory_read", "Coletar inventário remoto")) return;
+            if (!TryPromptRemoteCredential(out var remoteCredential)) return;
+            using (remoteCredential)
+            {
             inventoryButton.IsEnabled = false;
             inventoryStatus.Text = "Autenticando e coletando dados do computador remoto…";
             inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184));
             inventoryPanel.Children.Clear();
             try
             {
-                var inventory = await RemoteInventoryClient.CollectAsync(hostInput.Text);
-                inventoryStatus.Text = $"INVENTÁRIO CONCLUÍDO  •  {inventory.Target}  •  {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}";
+                var inventory = await RemoteInventoryClient.CollectAsync(hostInput.Text, credential: remoteCredential);
+                var method = inventory.Inventory.TryGetProperty("ConnectionMethod", out var connectionMethod) ? connectionMethod.GetString() : "método não informado";
+                inventoryStatus.Text = $"INVENTÁRIO CONCLUÍDO  •  {inventory.Target}  •  {inventory.CollectedAt:dd/MM/yyyy HH:mm:ss}  •  {method}";
                 inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164));
                 RenderRemoteInventory(inventoryPanel, inventory.Inventory);
                 var historyStore = new RemoteInventoryHistoryStore();
@@ -1112,6 +1115,7 @@ public partial class MainWindow : Window
                 inventoryStatus.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
             }
             finally { inventoryButton.IsEnabled = true; }
+            }
         };
         PlaceholderContent.Children.Add(inventoryButton);
         PlaceholderContent.Children.Add(inventoryStatus);
@@ -1253,44 +1257,79 @@ public partial class MainWindow : Window
     private void ShowSecurity()
     {
         PlaceholderTitle.Text = "Central de segurança e autorização";
-        PlaceholderDescription.Text = "A AURIX identifica o operador Windows e registra solicitações locais de autorização. Nesta versão, confirmar uma solicitação NÃO libera nem executa reparos.";
+        PlaceholderDescription.Text = "Escolha o que a AURIX está autorizada a consultar ou executar. As permissões ficam salvas neste SSD e são respeitadas pelos módulos que já oferecem a operação.";
         var identity = securityAudit.GetCurrentIdentity();
-        AddInfo("Operador desta sessão", $"{identity.DisplayName}\\nSID: {identity.Sid ?? "Não disponível"}\\nComputador: {Environment.MachineName}");
-        AddInfo("Proteção atual", "Execução de reparos: BLOQUEADA. Operações Restricted: BLOQUEADAS. A confirmação abaixo registra somente uma intenção auditável; não cria grant, não chama ferramentas e não altera o Windows.");
-        AddInfo("Solicitar autorização para uma operação", "Escolha uma operação para registrar a intenção. A tela apresentará o impacto e pedirá confirmação explícita. Nenhuma alteração será executada.");
-        AddSecurityRequestButton("Reiniciar um serviço do Windows", "restart_service", "Interrupção temporária do serviço e possíveis aplicativos dependentes. O nome do serviço e as pré-checagens ainda serão definidos em uma etapa posterior.");
-        AddSecurityRequestButton("Limpar o cache DNS", "flush_dns_cache", "O cache DNS local será esvaziado; consultas seguintes precisarão ser refeitas. A conectividade não será alterada nesta versão.");
-        AddSecurityRequestButton("Reparar arquivos do Windows", "repair_system_files", "A verificação pode consumir CPU e disco por vários minutos e, quando habilitada futuramente, poderá modificar arquivos protegidos do sistema.");
-        AddInfo("Auditoria local", $"Arquivo: {securityAudit.AuditFilePath}\\nA auditoria registra horário, operador/SID, computador, operação e estado. Não grava credenciais, tokens, códigos ou argumentos.");
+        AddInfo("Operador desta sessão", $"{identity.DisplayName} • {Environment.MachineName}");
+        AddInfo("Como usar", "Em cada linha, escolha Autorizado ou Não autorizado. Consultas apenas leem informações. Ações administrativas alteram o computador e permanecem bloqueadas até que a execução correspondente esteja implementada e protegida por confirmação.");
+
+        var feedback = new TextBlock { Text = "As alterações são salvas automaticamente.", Foreground = new SolidColorBrush(Color.FromRgb(77, 211, 164)), Margin = new Thickness(0, 0, 0, 14), TextWrapping = TextWrapping.Wrap };
+        PlaceholderContent.Children.Add(feedback);
+        foreach (var group in securityPolicy.GetDefinitions().GroupBy(x => x.Category))
+        {
+            PlaceholderContent.Children.Add(new TextBlock { Text = group.Key.ToUpperInvariant(), FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), Margin = new Thickness(2, 14, 0, 8) });
+            foreach (var action in group)
+            {
+                var layout = new Grid();
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.7, GridUnitType.Star) });
+                layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(175) });
+                var description = new StackPanel();
+                description.Children.Add(new TextBlock { Text = action.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, TextWrapping = TextWrapping.Wrap });
+                description.Children.Add(new TextBlock { Text = action.Description, FontSize = 11, Foreground = new SolidColorBrush(Color.FromRgb(174, 189, 214)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 12, 0) });
+                description.Children.Add(new TextBlock { Text = action.AvailabilityNote, FontSize = 10, Foreground = new SolidColorBrush(action.Available ? Color.FromRgb(112, 205, 235) : Color.FromRgb(245, 184, 90)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 12, 0) });
+                layout.Children.Add(description);
+                var selector = new ComboBox { MinWidth = 145, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, IsEnabled = action.Available };
+                selector.Items.Add("Autorizado");
+                selector.Items.Add("Não autorizado");
+                selector.SelectedIndex = securityPolicy.IsAuthorized(action.Id) ? 0 : 1;
+                selector.SelectionChanged += (_, _) =>
+                {
+                    if (!action.Available || selector.SelectedIndex < 0) return;
+                    try
+                    {
+                        var allowed = selector.SelectedIndex == 0;
+                        securityPolicy.SetAuthorized(action.Id, allowed);
+                        feedback.Text = $"{action.Title}: {(allowed ? "autorizado" : "não autorizado")}. Configuração salva.";
+                        feedback.Foreground = new SolidColorBrush(allowed ? Color.FromRgb(77, 211, 164) : Color.FromRgb(245, 184, 90));
+                    }
+                    catch (Exception ex)
+                    {
+                        selector.SelectedIndex = securityPolicy.IsAuthorized(action.Id) ? 0 : 1;
+                        feedback.Text = $"Não foi possível salvar a permissão: {ex.Message}";
+                        feedback.Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90));
+                    }
+                };
+                Grid.SetColumn(selector, 1);
+                layout.Children.Add(selector);
+                PlaceholderContent.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(17, 26, 49)), BorderBrush = new SolidColorBrush(Color.FromRgb(48, 61, 98)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(11), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 0, 8), Child = layout });
+            }
+        }
+        AddInfo("Importante", "Algumas opções ficam desabilitadas porque a execução ainda não foi implementada. Alterar uma permissão não cria uma função que ainda não existe. Quando uma ação estiver disponível, ela continuará exigindo as confirmações de segurança apropriadas.");
+        AddInfo("Configuração e auditoria", $"Permissões: {securityPolicy.FilePath}\nAuditoria: {securityAudit.AuditFilePath}\nAs permissões não armazenam senhas nem credenciais.");
     }
 
-    private void AddSecurityRequestButton(string title, string operationId, string impact)
+    private void ShowRepairs()
     {
-        var button = new Button
-        {
-            Content = $"Registrar solicitação • {title}",
-            Style = (Style)FindResource("Primary"),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 6, 0, 6),
-            Padding = new Thickness(14, 9, 14, 9)
-        };
-        button.Click += (_, _) =>
-        {
-            var identity = securityAudit.GetCurrentIdentity();
-            var message = $"Operação: {title}\\nComputador-alvo: {Environment.MachineName} (local)\\nOperador: {identity.DisplayName}\\n\\nImpacto previsto:\\n{impact}\\n\\nCONFIRMAR registra apenas a solicitação na auditoria. Não aprova nem executa a operação.";
-            if (MessageBox.Show(this, message, "AURIX — Solicitação de autorização", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
-                return;
-            try
-            {
-                securityAudit.RecordRequest(operationId, title, Environment.MachineName, impact, sessionId);
-                MessageBox.Show(this, "Solicitação registrada na auditoria local. Nenhuma autorização de execução foi emitida e nenhuma alteração foi realizada.", "AURIX — Registro concluído", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"Não foi possível registrar a solicitação: {ex.Message}", "AURIX — Auditoria", MessageBoxButton.OK, MessageBoxImage.Error);
-            }
-        };
-        PlaceholderContent.Children.Add(button);
+        PlaceholderTitle.Text = "Reparos e ações";
+        PlaceholderDescription.Text = "Entenda o problema, confira o impacto e os pré-requisitos. Só depois autorize uma alteração. Nesta versão, as pré-checagens estão disponíveis; a execução de reparos continua bloqueada.";
+        AddInfo("Fluxo recomendado", "1. Execute um Diagnóstico.  2. Leia o problema e a recomendação.  3. Confira os pré-requisitos e o impacto.  4. Revise as permissões na Central de Segurança.  5. Execute somente quando a AURIX apresentar uma confirmação específica e a operação estiver habilitada.");
+        AddInfo("Diagnóstico x pré-checagem x reparo", "Diagnóstico procura evidências e possíveis causas. Pré-checagem verifica se o computador está em condições de receber um reparo. Reparo executa uma alteração. As duas primeiras etapas não modificam o Windows.");
+        AddRepairActionCard("SERVIÇOS DO WINDOWS", "Reiniciar um serviço", "Pode interromper temporariamente programas que dependem desse serviço. A pré-checagem do serviço existe no núcleo.", "Execução bloqueada • ainda não habilitada");
+        AddRepairActionCard("REDE", "Limpar cache DNS", "Remove entradas DNS temporárias para forçar novas consultas de nomes. Não altera o endereço IP nem a configuração do adaptador.", "Pré-checagem disponível • execução bloqueada");
+        AddRepairActionCard("INTEGRIDADE DO WINDOWS", "Verificar arquivos do sistema (SFC / DISM)", "Pode consumir CPU e disco e, quando executado, pode reparar arquivos protegidos do Windows. Antes disso é necessário conferir espaço livre e atividade de manutenção.", "Pré-checagem disponível • execução bloqueada");
+        AddRepairActionCard("COMPUTADORES REMOTOS", "Administrar serviços, processos e programas", "Ações remotas devem identificar o computador-alvo, mostrar o impacto e solicitar autorização para aquela máquina antes de qualquer alteração.", "Consultas remotas disponíveis • alterações ainda não habilitadas");
+        var openSecurity = new Button { Content = "Abrir Central de Segurança e Autorização", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 12) };
+        openSecurity.Click += (_, _) => Nav_Click(openSecurity, new RoutedEventArgs(Button.ClickEvent));
+        PlaceholderContent.Children.Add(openSecurity);
+    }
+
+    private void AddRepairActionCard(string category, string title, string description, string status)
+    {
+        var content = new StackPanel();
+        content.Children.Add(new TextBlock { Text = category, FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)) });
+        content.Children.Add(new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 5, 0, 5) });
+        content.Children.Add(new TextBlock { Text = description, FontSize = 12, LineHeight = 19, Foreground = new SolidColorBrush(Color.FromRgb(174, 189, 214)), TextWrapping = TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text = status, FontSize = 10, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(245, 184, 90)), Margin = new Thickness(0, 9, 0, 0) });
+        PlaceholderContent.Children.Add(new Border { Background = new SolidColorBrush(Color.FromRgb(17, 26, 49)), BorderBrush = new SolidColorBrush(Color.FromRgb(48, 61, 98)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(13), Padding = new Thickness(17), Margin = new Thickness(0, 0, 0, 12), Child = content });
     }
 
     private void ShowDiagnostics()
@@ -1468,6 +1507,64 @@ public partial class MainWindow : Window
         {
             MessageBox.Show(this, $"Não foi possível exportar o relatório: {ex.Message}", "AURIX", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private bool EnsureActionAuthorized(string actionId, string actionTitle)
+    {
+        if (securityPolicy.IsAuthorized(actionId)) return true;
+        MessageBox.Show(this, $"A ação “{actionTitle}” está marcada como Não autorizado na Central de Segurança.\n\nAbra Segurança e autorização para revisar essa permissão.", "AURIX • Ação bloqueada", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
+    }
+
+    private bool TryPromptRemoteCredential(out RemoteConnectionCredential? credential)
+    {
+        RemoteConnectionCredential? selected = null;
+        var dialog = new Window { Title = "Autenticação remota • AURIX", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = new SolidColorBrush(Color.FromRgb(17, 26, 50)) };
+        var panel = new StackPanel { Margin = new Thickness(22) };
+        panel.Children.Add(new TextBlock { Text = "Como deseja autenticar neste computador?", Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
+        var current = new CheckBox { Content = "Usar a conta do Windows atual", IsChecked = true, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) };
+        panel.Children.Add(current);
+        panel.Children.Add(new TextBlock { Text = "Usuário (DOMÍNIO\\usuário ou usuário@domínio)", Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 5) });
+        var username = new TextBox { Background = new SolidColorBrush(Color.FromRgb(12, 20, 41)), Foreground = Brushes.White, Padding = new Thickness(9), IsEnabled = false };
+        panel.Children.Add(username);
+        panel.Children.Add(new TextBlock { Text = "Senha", Foreground = Brushes.White, Margin = new Thickness(0, 12, 0, 5) });
+        var password = new PasswordBox { Background = new SolidColorBrush(Color.FromRgb(12, 20, 41)), Foreground = Brushes.White, Padding = new Thickness(9), IsEnabled = false };
+        panel.Children.Add(password);
+        panel.Children.Add(new TextBlock { Text = "A senha é usada apenas nesta consulta. Não é salva no SSD nem enviada à IA. Use uma conta autorizada no computador de destino.", Foreground = new SolidColorBrush(Color.FromRgb(174, 189, 214)), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
+        current.Checked += (_, _) => { username.IsEnabled = false; password.IsEnabled = false; };
+        current.Unchecked += (_, _) => { username.IsEnabled = true; password.IsEnabled = true; };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
+        var cancel = new Button { Content = "Cancelar", Margin = new Thickness(0, 0, 8, 0) };
+        cancel.Click += (_, _) => dialog.DialogResult = false;
+        var proceed = new Button { Content = "Continuar", Background = new SolidColorBrush(Color.FromRgb(101, 88, 215)), Foreground = Brushes.White };
+        proceed.Click += (_, _) =>
+        {
+            if (current.IsChecked != true)
+            {
+                if (string.IsNullOrWhiteSpace(username.Text)) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows."); return; }
+                try
+                {
+                    using var entered = password.SecurePassword;
+                    if (entered.Length == 0) { MessageBox.Show(dialog, "Informe a senha."); return; }
+                    selected = new RemoteConnectionCredential(username.Text, entered);
+                }
+                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+            }
+            dialog.DialogResult = true;
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(proceed);
+        panel.Children.Add(actions);
+        dialog.Content = panel;
+        if (dialog.ShowDialog() != true) { selected?.Dispose(); credential = null; return false; }
+        credential = selected;
+        return true;
+    }
+
+    private void ComputerCenter_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new RemoteComputerCenterWindow { Owner = this };
+        window.ShowDialog();
     }
 
     private void AddInfo(string title, string description)
