@@ -1,0 +1,121 @@
+namespace Nexus.DesktopAgent.Services.Remote;
+
+/// <summary>
+/// Builds a read-only remote query with transport fallback:
+/// WinRM HTTPS, WinRM HTTP using Negotiate, then WMI over DCOM.
+/// </summary>
+internal static class RemotePowerShellTransport
+{
+    public static string BuildReadOnlyScript(
+        string target,
+        bool useAlternateCredential,
+        string winRmQuery,
+        string dcomQuery,
+        int jsonDepth)
+    {
+        var host = RemoteEndpointProbe.NormalizeAndValidateTarget(target).Replace("'", "''");
+        if (jsonDepth is < 2 or > 12) throw new ArgumentOutOfRangeException(nameof(jsonDepth));
+
+        return """
+            $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+            $target = '__AURIX_TARGET__'
+            $session = $null
+            $cimSession = $null
+            $credential = $null
+            $securePassword = $null
+            $transport = $null
+            $connectionFailures = New-Object System.Collections.Generic.List[string]
+            try {
+                if (__AURIX_USE_CREDENTIAL__) {
+                    $encodedUser = [Console]::In.ReadLine()
+                    $encodedPassword = [Console]::In.ReadLine()
+                    if ([string]::IsNullOrWhiteSpace($encodedUser) -or [string]::IsNullOrWhiteSpace($encodedPassword)) {
+                        throw 'Credenciais alternativas não foram recebidas.'
+                    }
+                    $user = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedUser))
+                    $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($encodedPassword))
+                    $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
+                    $credential = [PSCredential]::new($user, $securePassword)
+                    $plainPassword = $null; $user = $null; $encodedUser = $null; $encodedPassword = $null
+                }
+
+                try {
+                    if ($credential) {
+                        $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -Credential $credential -ErrorAction Stop
+                    } else {
+                        $session = New-PSSession -ComputerName $target -UseSSL -Authentication Negotiate -ErrorAction Stop
+                    }
+                    $transport = 'WinRM-HTTPS'
+                } catch {
+                    $connectionFailures.Add('WinRM HTTPS: ' + $_.Exception.Message)
+                }
+
+                if (-not $session) {
+                    try {
+                        if ($credential) {
+                            $session = New-PSSession -ComputerName $target -Authentication Negotiate -Credential $credential -ErrorAction Stop
+                        } else {
+                            $session = New-PSSession -ComputerName $target -Authentication Negotiate -ErrorAction Stop
+                        }
+                        $transport = 'WinRM-HTTP'
+                    } catch {
+                        $connectionFailures.Add('WinRM HTTP: ' + $_.Exception.Message)
+                    }
+                }
+
+                if ($session) {
+                    $data = Invoke-Command -Session $session -ArgumentList $target -ErrorAction Stop -ScriptBlock {
+                        param($target)
+            __AURIX_WINRM_QUERY__
+                    }
+                } else {
+                    try {
+                        $dcomOptions = New-CimSessionOption -Protocol Dcom
+                        if ($credential) {
+                            $cimSession = New-CimSession -ComputerName $target -Credential $credential -SessionOption $dcomOptions -ErrorAction Stop
+                        } else {
+                            $cimSession = New-CimSession -ComputerName $target -SessionOption $dcomOptions -ErrorAction Stop
+                        }
+                    } catch {
+                        $connectionFailures.Add('WMI/DCOM: ' + $_.Exception.Message)
+                        throw ('Não foi possível autenticar ou abrir uma sessão remota. ' + ($connectionFailures -join ' | '))
+                    }
+                    $transport = 'WMI-DCOM'
+                    $data = & {
+                        param($cimSession, $target)
+            __AURIX_DCOM_QUERY__
+                    } $cimSession $target
+                }
+
+                if ($null -eq $data) { throw 'O computador remoto não retornou dados.' }
+                $data | Add-Member -NotePropertyName ConnectionMethod -NotePropertyValue $transport -Force
+                $data | ConvertTo-Json -Depth __AURIX_JSON_DEPTH__ -Compress
+            }
+            catch {
+                [Console]::Error.WriteLine('AURIX_REMOTE: ' + $_.Exception.Message)
+                exit 23
+            }
+            finally {
+                if ($session) { Remove-PSSession -Session $session -ErrorAction SilentlyContinue }
+                if ($cimSession) { Remove-CimSession -CimSession $cimSession -ErrorAction SilentlyContinue }
+                if ($securePassword) { $securePassword.Dispose() }
+                $credential = $null
+                $securePassword = $null
+            }
+            """
+            .Replace("__AURIX_TARGET__", host, StringComparison.Ordinal)
+            .Replace("__AURIX_USE_CREDENTIAL__", useAlternateCredential ? "$true" : "$false", StringComparison.Ordinal)
+            .Replace("__AURIX_WINRM_QUERY__", Indent(winRmQuery, 12), StringComparison.Ordinal)
+            .Replace("__AURIX_DCOM_QUERY__", Indent(dcomQuery, 12), StringComparison.Ordinal)
+            .Replace("__AURIX_JSON_DEPTH__", jsonDepth.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    }
+
+    private static string Indent(string value, int spaces)
+    {
+        var prefix = new string(' ', spaces);
+        return string.Join(Environment.NewLine, value.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Split('\n').Select(line => prefix + line));
+    }
+}
