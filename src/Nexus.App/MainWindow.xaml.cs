@@ -22,6 +22,7 @@ using Nexus.DesktopAgent.Services;
 using Nexus.DesktopAgent.Services.AI;
 using Nexus.DesktopAgent.Services.Support;
 using Nexus.DesktopAgent.Services.Repairs;
+using Whisper.net.Ggml;
 
 namespace Nexus.App;
 
@@ -701,6 +702,130 @@ public partial class MainWindow : Window
             Margin = new Thickness(0, 0, 0, 14)
         };
         PlaceholderContent.Children.Add(explanation);
+
+        // Whisper is a separate local speech model, not an Ollama chat model.
+        // Keep it in the SSD data folder shared with VoiceInteractionService.
+        var speechModelPath = Path.Combine(AppContext.BaseDirectory, "Data", "AI", "Speech", "ggml-base.bin");
+        var speechCard = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(19, 35, 57)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(52, 180, 219)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(15),
+            Margin = new Thickness(0, 0, 0, 14)
+        };
+        var speechStack = new StackPanel();
+        speechStack.Children.Add(new TextBlock
+        {
+            Text = "RECONHECIMENTO DE VOZ • WHISPER",
+            Foreground = new SolidColorBrush(Color.FromRgb(105, 220, 246)),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold
+        });
+        speechStack.Children.Add(new TextBlock
+        {
+            Text = "Baixe o modelo local para conversar com a AURIX por voz em português. O áudio é processado neste computador e o modelo fica armazenado no SSD.",
+            Foreground = new SolidColorBrush(Color.FromRgb(190, 205, 225)),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 10)
+        });
+        var speechDownloadButton = new Button
+        {
+            Content = "Baixar Whisper para chat em voz (aprox. 150 MB)",
+            Style = (Style)FindResource("Primary"),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(13, 8, 13, 8)
+        };
+        var speechProgress = new ProgressBar
+        {
+            Height = 8, Minimum = 0, Maximum = 100, IsIndeterminate = true,
+            Margin = new Thickness(0, 10, 0, 5),
+            Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)),
+            Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)),
+            Visibility = Visibility.Collapsed
+        };
+        var speechStatus = new TextBlock
+        {
+            Foreground = new SolidColorBrush(Color.FromRgb(155, 185, 205)),
+            FontSize = 11,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 4, 0, 0)
+        };
+        var speechInstalled = File.Exists(speechModelPath) && new FileInfo(speechModelPath).Length > 50L * 1024 * 1024;
+        speechStatus.Text = speechInstalled
+            ? $"Whisper instalado e pronto para uso.\nLocal: {speechModelPath}"
+            : $"Whisper ainda não instalado. Destino no SSD: {speechModelPath}";
+        speechDownloadButton.Content = speechInstalled ? "Whisper instalado • baixar novamente" : "Baixar Whisper para chat em voz (aprox. 150 MB)";
+        speechStack.Children.Add(speechDownloadButton);
+        speechStack.Children.Add(speechProgress);
+        speechStack.Children.Add(speechStatus);
+        speechCard.Child = speechStack;
+        PlaceholderContent.Children.Add(speechCard);
+
+        speechDownloadButton.Click += async (_, _) =>
+        {
+            if (!speechDownloadButton.IsEnabled) return;
+            if (MessageBox.Show(this,
+                "Baixar o modelo Whisper Base para reconhecimento de voz em português? O arquivo ocupa aproximadamente 150 MB e será salvo no SSD. O áudio do microfone não será enviado para serviços de transcrição.",
+                "AURIX — Instalar reconhecimento de voz", MessageBoxButton.YesNo,
+                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+
+            speechDownloadButton.IsEnabled = false;
+            speechProgress.Visibility = Visibility.Visible;
+            speechProgress.IsIndeterminate = true;
+            speechProgress.Value = 0;
+            speechStatus.Text = "Conectando à origem oficial do modelo Whisper…";
+            var temporaryPath = speechModelPath + ".partial";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(speechModelPath)!);
+                using var modelStream = await WhisperGgmlDownloader.Default.GetGgmlModelAsync(GgmlType.Base);
+                await using (var output = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    var buffer = new byte[1024 * 1024];
+                    long copied = 0;
+                    long? total = null;
+                    try { if (modelStream.CanSeek) total = modelStream.Length; } catch (NotSupportedException) { }
+                    int read;
+                    while ((read = await modelStream.ReadAsync(buffer.AsMemory(0, buffer.Length))) > 0)
+                    {
+                        await output.WriteAsync(buffer.AsMemory(0, read));
+                        copied += read;
+                        if (total is > 0)
+                        {
+                            speechProgress.IsIndeterminate = false;
+                            speechProgress.Value = Math.Clamp(copied * 100d / total.Value, 0d, 100d);
+                            speechStatus.Text = $"Baixando Whisper… {copied / 1048576d:F1} MB de {total.Value / 1048576d:F1} MB ({speechProgress.Value:F1}%).";
+                        }
+                        else
+                        {
+                            speechStatus.Text = $"Baixando Whisper… {copied / 1048576d:F1} MB recebidos.";
+                        }
+                    }
+                    await output.FlushAsync();
+                    if (output.Length < 50L * 1024 * 1024)
+                        throw new InvalidDataException("O arquivo Whisper baixado está incompleto (menos de 50 MB).");
+                }
+
+                File.Move(temporaryPath, speechModelPath, overwrite: true);
+                speechProgress.IsIndeterminate = false;
+                speechProgress.Value = 100;
+                speechStatus.Text = $"Whisper instalado com sucesso e pronto para o chat em voz.\nLocal: {speechModelPath}";
+                speechDownloadButton.Content = "Whisper instalado • baixar novamente";
+            }
+            catch (Exception ex)
+            {
+                speechStatus.Text = $"Falha ao baixar o Whisper: {ex.Message}";
+            }
+            finally
+            {
+                try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); } catch { }
+                speechDownloadButton.IsEnabled = true;
+                if (!speechStatus.Text.StartsWith("Whisper instalado com sucesso", StringComparison.Ordinal))
+                    speechProgress.Visibility = Visibility.Collapsed;
+            }
+        };
 
         var progressBar = new ProgressBar { Height = 9, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 8, 0, 6), Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)), Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)) };
         var feedback = new TextBlock { Text = "Consultando modelos baixados e modelos carregados na memória…", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
