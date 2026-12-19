@@ -654,9 +654,13 @@ public partial class MainWindow : Window
         var progressBar = new ProgressBar { Height = 9, Minimum = 0, Maximum = 100, Margin = new Thickness(0, 8, 0, 6), Background = new SolidColorBrush(Color.FromRgb(29, 43, 63)), Foreground = new SolidColorBrush(Color.FromRgb(54, 197, 240)) };
         var feedback = new TextBlock { Text = "Consultando modelos baixados e modelos carregados na memória…", Foreground = new SolidColorBrush(Color.FromRgb(145, 160, 184)), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 10) };
         var installedRows = new StackPanel { Margin = new Thickness(0, 4, 0, 14) };
-        var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12) };
+        var refreshButton = new Button { Content = "Atualizar lista", Style = (Style)FindResource("Nav"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 8, 12) };
+        var scanFolderButton = new Button { Content = "Verificar pasta e reconhecer modelos", Style = (Style)FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 12), ToolTip = "Procura modelos GGUF colocados manualmente na pasta portátil e importa os que ainda não estão registrados no Ollama." };
         PlaceholderContent.Children.Add(new TextBlock { Text = "MODELOS BAIXADOS NESTE SSD", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
-        PlaceholderContent.Children.Add(refreshButton);
+        var modelActions = new WrapPanel();
+        modelActions.Children.Add(refreshButton);
+        modelActions.Children.Add(scanFolderButton);
+        PlaceholderContent.Children.Add(modelActions);
         PlaceholderContent.Children.Add(installedRows);
         PlaceholderContent.Children.Add(new TextBlock { Text = "BAIXAR OUTROS MODELOS", Foreground = new SolidColorBrush(Color.FromRgb(105, 205, 235)), FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8) });
 
@@ -852,6 +856,92 @@ public partial class MainWindow : Window
         };
 
         refreshButton.Click += async (_, _) => await ReloadModelsAsync();
+        scanFolderButton.Click += async (_, _) =>
+        {
+            if (activeModelPullRunning)
+            {
+                feedback.Text = $"Aguarde o download de {activeModelPullName} terminar antes de importar arquivos GGUF.";
+                return;
+            }
+
+            scanFolderButton.IsEnabled = false;
+            refreshButton.IsEnabled = false;
+            progressBar.IsIndeterminate = true;
+            progressBar.Value = 0;
+            var imported = 0;
+            var skipped = 0;
+            var failed = 0;
+            try
+            {
+                feedback.Text = $"Varrendo a pasta portátil em busca de arquivos GGUF…{Environment.NewLine}{modelPath}";
+                var ggufFiles = await Task.Run(() => Directory.EnumerateFiles(modelPath, "*.gguf", SearchOption.AllDirectories)
+                    .Where(path => File.Exists(path) && new FileInfo(path).Length > 0)
+                    .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray());
+
+                using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:11434/"), Timeout = TimeSpan.FromMinutes(30) };
+                using var tagsResponse = await client.GetAsync("api/tags");
+                tagsResponse.EnsureSuccessStatusCode();
+                using var tagsDocument = await JsonDocument.ParseAsync(await tagsResponse.Content.ReadAsStreamAsync());
+                var knownNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (tagsDocument.RootElement.TryGetProperty("models", out var knownModels) && knownModels.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var entry in knownModels.EnumerateArray())
+                        if (entry.TryGetProperty("name", out var modelName) && modelName.GetString() is string value) knownNames.Add(value);
+                }
+
+                progressBar.IsIndeterminate = false;
+                progressBar.Maximum = Math.Max(1, ggufFiles.Length);
+                if (ggufFiles.Length == 0)
+                {
+                    feedback.Text = "Nenhum arquivo .gguf foi encontrado na pasta de modelos. Modelos já registrados no Ollama continuam disponíveis. Coloque o arquivo GGUF nesta pasta e execute a varredura novamente para importá-lo.";
+                }
+                else
+                {
+                    for (var index = 0; index < ggufFiles.Length; index++)
+                    {
+                        var file = ggufFiles[index];
+                        var baseName = Regex.Replace(Path.GetFileNameWithoutExtension(file).ToLowerInvariant(), "[^a-z0-9_.-]+", "-").Trim('-', '.', '_');
+                        if (string.IsNullOrWhiteSpace(baseName)) baseName = $"modelo-local-{index + 1}";
+                        var modelName = $"local-{baseName}:latest";
+                        if (modelName.Length > 128) modelName = modelName[..128];
+                        feedback.Text = $"Analisando arquivo {index + 1}/{ggufFiles.Length}: {Path.GetFileName(file)}";
+                        progressBar.Value = index;
+                        if (knownNames.Contains(modelName)) { skipped++; continue; }
+
+                        try
+                        {
+                            var ggufPath = Path.GetFullPath(file).Replace((char)92, '/');
+                            var modelfile = $"FROM {ggufPath}";
+                            var payload = JsonSerializer.Serialize(new { name = modelName, modelfile, stream = false });
+                            using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+                            using var response = await client.PostAsync("api/create", content);
+                            var responseText = await response.Content.ReadAsStringAsync();
+                            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"Ollama retornou HTTP {(int)response.StatusCode}: {responseText}");
+                            using var result = JsonDocument.Parse(responseText);
+                            if (result.RootElement.TryGetProperty("error", out var error)) throw new InvalidOperationException(error.GetString() ?? "Ollama recusou o arquivo.");
+                            knownNames.Add(modelName);
+                            imported++;
+                        }
+                        catch (Exception ex)
+                        {
+                            failed++;
+                            feedback.Text = $"Falha ao importar {Path.GetFileName(file)}: {ex.Message}";
+                        }
+                        progressBar.Value = index + 1;
+                    }
+                    feedback.Text = $"Varredura concluída • {imported} importado(s) • {skipped} já existente(s) • {failed} falha(s). Atualizando a lista…";
+                }
+                await ReloadModelsAsync();
+                if (ggufFiles.Length > 0) feedback.Text = $"Varredura concluída • {imported} novo(s) modelo(s) reconhecido(s) • {skipped} já cadastrado(s) • {failed} falha(s).";
+            }
+            catch (Exception ex) { feedback.Text = $"Não foi possível concluir a varredura: {ex.Message}"; }
+            finally
+            {
+                progressBar.IsIndeterminate = false;
+                scanFolderButton.IsEnabled = true;
+                refreshButton.IsEnabled = true;
+            }
+        };
         await ReloadModelsAsync();
 
         if (activeModelPullRunning)
