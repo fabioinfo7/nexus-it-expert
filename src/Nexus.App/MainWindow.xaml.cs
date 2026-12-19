@@ -1948,6 +1948,7 @@ public partial class MainWindow : Window
         {
             voiceSessionActive = false;
             voiceInteraction.StopListening();
+            voiceInteraction.StopSpeaking();
             VoiceToggleButton.Content = "🎙 Iniciar voz";
             VoiceStatusText.Text = "Voz desligada.";
             return;
