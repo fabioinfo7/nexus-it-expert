@@ -139,7 +139,7 @@ public sealed class RemoteComputerCenterWindow : Window
         var input = new TextBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(10) }; p.Children.Add(input);
         p.Children.Add(new TextBlock { Text = "Para IP: WinRM HTTPS na porta 5986, certificado confiável com o IP no SAN e TrustedHosts quando exigido pelo NTLM. Em cada consulta você poderá usar a conta atual do Windows ou informar credenciais alternativas. A senha é usada apenas naquela consulta e não é salva.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         var save = new Button { Content = "Cadastrar", Margin = new Thickness(0, 14, 0, 0), Padding = new Thickness(12, 8, 12, 8), Background = B("#6558D7"), Foreground = Brushes.White };
-        save.Click += (_, _) => { try { registry.Register(input.Text); w.DialogResult = true; w.Close(); } catch (Exception ex) { MessageBox.Show(w, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); } };
+        save.Click += (_, _) => { try { registry.Register(input.Text); w.DialogResult = true; w.Close(); } catch (Exception ex) { MessageBox.Show(w, ex.Message, "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); } };
         p.Children.Add(save); w.Content = p; if (w.ShowDialog() == true) Reload(input.Text.Trim().TrimEnd('.'));
     }
 
@@ -233,7 +233,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private bool TryPromptRemoteCredential(out RemoteConnectionCredential? credential)
     {
         RemoteConnectionCredential? selected = null;
-        var dialog = new Window { Title = "Autenticação remota • NEXUS", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
+        var dialog = new Window { Title = "Autenticação remota • AURIX", Owner = this, Width = 470, Height = 390, WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize, Background = B("#111A32") };
         var panel = new StackPanel { Margin = new Thickness(22) };
         panel.Children.Add(new TextBlock { Text = "Como deseja autenticar neste computador?", Foreground = Brushes.White, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14) });
         var current = new CheckBox { Content = "Usar a conta do Windows atual", IsChecked = true, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 14) }; panel.Children.Add(current);
@@ -251,14 +251,14 @@ public sealed class RemoteComputerCenterWindow : Window
         {
             if (current.IsChecked != true)
             {
-                if (string.IsNullOrWhiteSpace(username.Text)) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                if (string.IsNullOrWhiteSpace(username.Text)) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
                 try
                 {
                     using var entered = password.SecurePassword;
-                    if (entered.Length == 0) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                    if (entered.Length == 0) { MessageBox.Show(dialog, "Informe o usuário e a senha ou selecione a conta atual do Windows.", "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
                     selected = new RemoteConnectionCredential(username.Text, entered);
                 }
-                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "NEXUS", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+                catch (Exception ex) { MessageBox.Show(dialog, ex.Message, "AURIX", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
             }
             dialog.DialogResult = true;
         };
@@ -270,7 +270,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private void RemoveSelected()
     {
         if (Target is not string t) return;
-        if (MessageBox.Show(this, $"Remover {t} da lista? O histórico será preservado.", "NEXUS", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, $"Remover {t} da lista? O histórico será preservado.", "AURIX", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
         registry.Remove(t); Reload();
     }
 
@@ -340,7 +340,7 @@ public sealed class RemoteComputerCenterWindow : Window
         {
             Title = "Exportar inventário remoto",
             Filter = format == "html" ? "Relatório HTML (*.html)|*.html" : "Arquivo JSON (*.json)|*.json",
-            FileName = $"NEXUS-{SafeFileName(selected.Target)}-{selected.CollectedAt:yyyyMMdd-HHmmss}.{format}",
+            FileName = $"AURIX-{SafeFileName(selected.Target)}-{selected.CollectedAt:yyyyMMdd-HHmmss}.{format}",
             AddExtension = true,
             OverwritePrompt = true
         };
@@ -404,7 +404,7 @@ public sealed class RemoteSystemDetailsWindow : Window
 
     public RemoteSystemDetailsWindow(string target, RemoteSystemDetailsResult result)
     {
-        Title = $"NEXUS • Serviços e processos • {target}";
+        Title = $"AURIX • Serviços e processos • {target}";
         Width = 1180; Height = 780; MinWidth = 850; MinHeight = 580;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = Brush("#080D1B");
