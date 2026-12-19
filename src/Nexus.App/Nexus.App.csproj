@@ -13,6 +13,9 @@
     <Description>AURIX AI portable Windows diagnostics and IT support platform.</Description>
     <Version>1.35.0</Version>
   </PropertyGroup>
-  <ItemGroup><PackageReference Include="PdfPig" Version="0.1.9" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="PdfPig" Version="0.1.9" />
+    <PackageReference Include="System.Speech" Version="10.0.0" />
+  </ItemGroup>
   <ItemGroup><ProjectReference Include="..\Nexus.DesktopAgent\Nexus.DesktopAgent.csproj" /></ItemGroup>
 </Project>
