@@ -263,7 +263,7 @@ public sealed class RemoteComputerCenterWindow : Window
         username.Append($"{Environment.UserDomainName}\\{Environment.UserName}");
         var password = new StringBuilder(256);
         var save = false;
-        const uint flags = 0x00000080 | 0x00040000 | 0x00000002; // ALWAYS_SHOW_UI | GENERIC_CREDENTIALS | DO_NOT_PERSIST
+        const uint flags = 0x00000080 | 0x00000002; // ALWAYS_SHOW_UI | DO_NOT_PERSIST — prompt de credenciais Windows, sem modo genérico
         var result = NativeCredUi.CredUIPromptForCredentials(
             ref info, $"AURIX-REMOTE-{Target}", IntPtr.Zero, 0,
             username, username.Capacity, password, password.Capacity, ref save, flags);
