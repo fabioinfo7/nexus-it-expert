@@ -14,6 +14,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private readonly RemoteInventoryHistoryStore history = new();
     private readonly RemoteComputerStatusStore statuses = new();
     private readonly RemoteQueryAuditStore remoteAudit = new();
+    private readonly SecurityActionPolicyStore securityPolicy = new();
     private readonly ListBox computers = new();
     private readonly ListBox snapshots = new();
     private readonly ComboBox compareWith = new();
@@ -61,7 +62,7 @@ public sealed class RemoteComputerCenterWindow : Window
         search.TextChanged += (_, _) => Reload(Target);
         filters.Children.Add(search);
         statusFilter.Items.Add("Todos os status");
-        statusFilter.Items.Add("Online • TCP 5986");
+        statusFilter.Items.Add("Online • porta de gerenciamento");
         statusFilter.Items.Add("Indisponível");
         statusFilter.Items.Add("Nunca verificado");
         statusFilter.SelectedIndex = 0;
@@ -98,7 +99,7 @@ public sealed class RemoteComputerCenterWindow : Window
         DockPanel.SetDock(compare, Dock.Right); compareRow.Children.Add(compare); compareRow.Children.Add(compareWith); panel.Children.Add(compareRow);
         exportHtml.IsEnabled = false; exportJson.IsEnabled = false;
         scroll.Content = panel; right.Child = scroll; Grid.SetColumn(right, 1); body.Children.Add(right);
-        var foot = new TextBlock { Text = "Aceita hostname ou IP. Para IP, WinRM HTTPS/5986, certificado válido para o IP e TrustedHosts (NTLM) podem ser necessários. ONLINE indica somente que a porta respondeu; não comprova autenticação ou inventário.", Foreground = B("#8999BA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
+        var foot = new TextBlock { Text = "Aceita hostname, nome NetBIOS ou IP. A AURIX tenta WinRM HTTPS (5986), WinRM HTTP (5985) e WMI/DCOM (RPC 135 + portas dinâmicas). Para IP ou grupo de trabalho, credenciais e configurações adicionais podem ser necessárias. Porta acessível não comprova autenticação nem permissão.", Foreground = B("#8999BA"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) };
         Grid.SetRow(foot, 2); root.Children.Add(foot); Content = root;
     }
 
@@ -119,7 +120,7 @@ public sealed class RemoteComputerCenterWindow : Window
         {
             var status = statuses.Get(c.Target);
             if (!string.IsNullOrEmpty(query) && !c.Target.Contains(query, StringComparison.OrdinalIgnoreCase) && !c.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)) continue;
-            if (filter == "Online • TCP 5986" && status?.TcpReachable != true) continue;
+            if (filter == "Online • porta de gerenciamento" && status?.TcpReachable != true) continue;
             if (filter == "Indisponível" && (status is null || status.TcpReachable)) continue;
             if (filter == "Nunca verificado" && status is not null) continue;
             var last = history.GetLatest(c.Target);
@@ -146,7 +147,7 @@ public sealed class RemoteComputerCenterWindow : Window
     private async Task CheckSelectedAsync()
     {
         if (Target is not string t) return; check.IsEnabled = false; feedback.Text = $"Verificando {t}…";
-        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? "ONLINE • TCP 5986 acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#51E6B4" : "#FFC56E"); }
+        try { var r = await RemoteEndpointProbe.CheckAsync(t, TimeSpan.FromSeconds(4)); statuses.Save(t, r.TcpReachable, r.Message); Reload(t); feedback.Text = $"{t}: {(r.TcpReachable ? $"ONLINE • porta {r.Port} acessível" : "OFFLINE/INDISPONÍVEL")}\n{r.Message}"; feedback.Foreground = B(r.TcpReachable ? "#51E6B4" : "#FFC56E"); }
         catch (Exception ex) { statuses.Save(t, false, ex.Message); Reload(t); feedback.Text = ex.Message; feedback.Foreground = B("#FFC56E"); } finally { check.IsEnabled = true; }
     }
 
@@ -154,12 +155,18 @@ public sealed class RemoteComputerCenterWindow : Window
     {
         var items = registry.GetAll(); check.IsEnabled = false; var up = 0; var down = 0;
         foreach (var c in items) { feedback.Text = $"Verificando {c.Target}…"; try { var probe = await RemoteEndpointProbe.CheckAsync(c.Target, TimeSpan.FromSeconds(4)); statuses.Save(c.Target, probe.TcpReachable, probe.Message); if (probe.TcpReachable) up++; else down++; } catch (Exception ex) { statuses.Save(c.Target, false, ex.Message); down++; } }
-        Reload(Target); feedback.Text = $"Verificação concluída • {up} com TCP 5986 acessível • {down} indisponível(is)."; check.IsEnabled = true;
+        Reload(Target); feedback.Text = $"Verificação concluída • {up} com porta de gerenciamento acessível • {down} indisponível(is)."; check.IsEnabled = true;
     }
 
     private async Task CollectAsync()
     {
-        if (Target is not string t || !TryPromptRemoteCredential(out var credential)) return;
+        if (Target is not string t) return;
+        if (!securityPolicy.IsAuthorized("remote_inventory_read"))
+        {
+            MessageBox.Show(this, "A coleta de inventário remoto está como Não autorizado na Central de Segurança.", "AURIX • Ação bloqueada", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!TryPromptRemoteCredential(out var credential)) return;
         using (credential)
         {
             collect.IsEnabled = false;
@@ -171,7 +178,8 @@ public sealed class RemoteComputerCenterWindow : Window
                 var processes = GetArrayCount(result.Inventory, "Processes");
                 remoteAudit.Record(t, "remote_inventory_read", true, services, processes);
                 var path = history.Save(result);
-                feedback.Text = $"Inventário concluído e auditado • {services} serviços • {processes} processos • salvo em {System.IO.Path.GetFileName(path)}";
+                var method = result.Inventory.TryGetProperty("ConnectionMethod", out var methodValue) ? methodValue.GetString() : "método não informado";
+                feedback.Text = $"Inventário concluído e auditado • {method} • {services} serviços • {processes} processos • salvo em {System.IO.Path.GetFileName(path)}";
                 feedback.Foreground = B("#51E6B4"); Reload(t); ShowDetails();
             }
             catch (Exception ex)
@@ -191,7 +199,13 @@ public sealed class RemoteComputerCenterWindow : Window
 
     private async Task ShowRemoteDetailsAsync()
     {
-        if (Target is not string t || !TryPromptRemoteCredential(out var credential)) return;
+        if (Target is not string t) return;
+        if (!securityPolicy.IsAuthorized("remote_details_read"))
+        {
+            MessageBox.Show(this, "A consulta de serviços e processos remotos está como Não autorizado na Central de Segurança.", "AURIX • Ação bloqueada", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!TryPromptRemoteCredential(out var credential)) return;
         using (credential)
         {
         detailsRemote.IsEnabled = false;
@@ -203,7 +217,7 @@ public sealed class RemoteComputerCenterWindow : Window
                 result.Services.GetArrayLength(), result.Processes.GetArrayLength());
             var window = new RemoteSystemDetailsWindow(t, result) { Owner = this };
             window.ShowDialog();
-            feedback.Text = $"Consulta concluída e auditada para {t}. Nenhuma alteração foi realizada.";
+            feedback.Text = $"Consulta concluída e auditada para {t} • {result.ConnectionMethod}. Nenhuma alteração foi realizada.";
             feedback.Foreground = B("#51E6B4");
         }
         catch (Exception ex)
@@ -241,7 +255,7 @@ public sealed class RemoteComputerCenterWindow : Window
         var username = new TextBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(username);
         panel.Children.Add(new TextBlock { Text = "Senha", Foreground = B("#D4DDF1"), Margin = new Thickness(0, 12, 0, 5) });
         var password = new PasswordBox { Background = B("#0C1429"), Foreground = Brushes.White, BorderBrush = B("#3B4B76"), Padding = new Thickness(9), IsEnabled = false }; panel.Children.Add(password);
-        panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A conexão exige WinRM HTTPS e certificado validado.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
+        panel.Children.Add(new TextBlock { Text = "As credenciais alternativas são usadas somente nesta consulta. Não são gravadas no SSD, na auditoria ou enviadas à IA. A AURIX tenta WinRM HTTPS, WinRM HTTP e WMI/DCOM, conforme o que estiver habilitado na estação.", Foreground = B("#AEBBD5"), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
         current.Checked += (_, _) => { username.IsEnabled = false; password.IsEnabled = false; };
         current.Unchecked += (_, _) => { username.IsEnabled = true; password.IsEnabled = true; };
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
