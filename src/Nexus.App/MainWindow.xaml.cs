@@ -2061,6 +2061,17 @@ public partial class MainWindow : Window
             if (VoiceToggleButton is not null)
                 VoiceToggleButton.Content = voiceSessionActive ? "🎙 Voz ativa" : "🎙 Iniciar voz";
         }));
+        service.AudioLevelChanged += level => Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (VoiceInputLevelBar is not null) VoiceInputLevelBar.Value = level;
+            if (VoiceInputLevelText is not null)
+            {
+                VoiceInputLevelText.Text = level >= 5 ? $"CAPTANDO • {level}%" : "SEM SINAL";
+                VoiceInputLevelText.Foreground = new SolidColorBrush(level >= 5
+                    ? Color.FromRgb(72, 216, 232)
+                    : Color.FromRgb(135, 153, 190));
+            }
+        }));
         service.TranscriptRecognized += transcript => Dispatcher.BeginInvoke(new Action(async () =>
         {
             if (!voiceSessionActive || voiceRequestInProgress) return;
@@ -2087,6 +2098,8 @@ public partial class MainWindow : Window
             voiceInteraction?.StopSpeaking();
             VoiceToggleButton.Content = "🎙 Iniciar voz";
             VoiceStatusText.Text = "Voz desligada.";
+            VoiceInputLevelBar.Value = 0;
+            VoiceInputLevelText.Text = "SEM SINAL";
             return;
         }
 
@@ -2107,7 +2120,7 @@ public partial class MainWindow : Window
 
             await GetVoiceInteractionService().StartListeningAsync(modelPath);
             VoiceToggleButton.Content = "🎙 Voz ativa";
-            VoiceStatusText.Text = "Microfone ativo • diga “AURIX” ou “NEXUS” para iniciar.";
+            VoiceStatusText.Text = $"Microfone ativo • {VoiceInteractionService.GetInputDevices().FirstOrDefault() ?? "dispositivo padrão"} • diga AURIX para iniciar.";
         }
         catch (Exception ex)
         {
