@@ -1517,8 +1517,9 @@ public partial class MainWindow : Window
         using var archive = ZipFile.OpenRead(path);
         var entries = archive.Entries
             .Where(entry => entryPrefixes.Any(prefix =>
-                prefix.EndsWith('/') ? entry.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                    : string.Equals(entry.FullName, prefix, StringComparison.OrdinalIgnoreCase)))
+                prefix.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
+                    ? string.Equals(entry.FullName, prefix, StringComparison.OrdinalIgnoreCase)
+                    : entry.FullName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(entry => entry.FullName, StringComparer.OrdinalIgnoreCase);
         var parts = new List<string>();
         foreach (var entry in entries)

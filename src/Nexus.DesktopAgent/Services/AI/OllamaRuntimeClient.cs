@@ -133,7 +133,7 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
                 string.IsNullOrWhiteSpace(message.Content) ||
                 message.Content.Length > 64_000 || (message.Images?.Count ?? 0) > 5)
                 throw new ArgumentException(
-                    "Cada mensagem deve ter papel system, user ou assistant e conteúdo entre 1 e 16.000 caracteres.",
+                    "Cada mensagem deve ter papel system ou assistant ou user, conteúdo entre 1 e 64.000 caracteres e no máximo 5 imagens.",
                     nameof(messages));
         }
     }
@@ -184,6 +184,9 @@ public sealed class OllamaRuntimeClient : IAiChatClient, IDisposable
         public required string Role { get; init; }
         [JsonPropertyName("content")]
         public required string Content { get; init; }
+        [JsonPropertyName("images")]
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string[]? Images { get; init; }
     }
 
     private sealed class ChatResponsePayload
